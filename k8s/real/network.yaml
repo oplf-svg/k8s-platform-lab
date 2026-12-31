@@ -1,0 +1,39 @@
+# Beside k8s/walls/network.yaml, which closes everything: the database takes the program and the job that makes the tables.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: database
+  namespace: shop
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: standin
+        - podSelector:
+            matchLabels:
+              app: migrate
+      ports:
+        - {protocol: TCP, port: 5432}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: to-database
+  namespace: shop
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app, operator: In, values: [standin, migrate]}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: postgres
+      ports:
+        - {protocol: TCP, port: 5432}

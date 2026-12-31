@@ -18,6 +18,7 @@ CONF, GATE, ROLLOUT, FRONT, PROMETHEUS = "front/nginx.conf", "k8s/base/gate.yaml
 IMAGES, KNOWN, NETWORK, WALLS = "k8s/walls/images.yaml", "k8s/walls/images.txt", "k8s/walls/network.yaml", ".github/scripts/walls.sh"
 WALKER, RIGHT, POLICY = "k8s/walk/walker.py", "k8s/walk/walker.yaml", "k8s/walk/policy.yaml"
 LIST, RELEASES, CANNOT, PARTS = ".github/scripts/list.sh", ".github/scripts/releases.sh", ".github/scripts/cannot.sh", ".github/parts.env"
+DOORMAN, REAL, OVERLAY = "realapp/doorman.py", "k8s/real/program.yaml", "k8s/real/network.yaml"
 MANY, BREAK, JOB = "count/many.py", ".github/scripts/break.sh", ".github/scripts/job.sh"
 RECORD, HOLD, PLACES = "count/record.py", ".github/scripts/tests.sh", ".github/scripts/places.py"
 CI, OFTEN, TOGETHER = ".github/workflows/ci.yml", ".github/workflows/often.yml", ".github/scripts/together.sh"
@@ -305,6 +306,24 @@ MISTAKES = [
     ("an empty word is one time", TOGETHER, '"${1-1}"', '"${1:-1}"', "scripts"),
     ("a script goes on after what failed", WALLS, "set -euo pipefail", "set -uo pipefail", "scripts"),
     ("one failure more is swallowed", WALLS, "put_back\ntry_all with\n", "put_back\ntry_all with || true\n", "scripts"),
+    ("the program names itself", DOORMAN, ', "x-release", "x-pod"}', "}", "doorman"),
+    ("nobody says which release answered", DOORMAN, '            self.send_header("x-release", release)\n', "", "doorman"),
+    ("no answer is made into one", DOORMAN, "            except (OSError, http.client.HTTPException):\n                return\n", "            except (OSError, http.client.HTTPException):\n                return self.send_error(502)\n", "doorman"),
+    ("a request is sent again", DOORMAN, "                answer = connection.getresponse()\n", "                try:\n                    answer = connection.getresponse()\n                except http.client.RemoteDisconnected:\n                    connection.request(self.command, self.path, body)\n                    answer = connection.getresponse()\n", "doorman"),
+    ("a header that is there twice is repaired", DOORMAN, "for name, value in self.headers.items():", "for name, value in dict(self.headers).items():", "doorman"),
+    ("the body is left behind", DOORMAN, "connection.endheaders(body)", 'connection.endheaders(b"")', "doorman"),
+    ("a release that refuses has the right secret", "realapp/refusesfeeds.json", "whsec_bm90LWEtc2VjcmV0LW9mLWEtYmFkLXJlbGVhc2U=", "whsec_bm90LWEtc2VjcmV0LW9ubHktZm9yLXRlc3Rz", "doorman"),
+    ("the program stops at once", REAL, "          seconds: 5\n", "          seconds: 0\n", "files"),
+    ("the release is not read from the setting", REAL, "/etc/feeds/$(FAIL)feeds.json", "/etc/feeds/feeds.json", "files"),
+    ("the doorman ends before the program", REAL, "      restartPolicy: Always\n", "", "files"),
+    ("the database has a way in for everybody", OVERLAY, "  ingress:\n    - from:\n        - podSelector:\n            matchLabels:\n              app: standin\n        - podSelector:\n            matchLabels:\n              app: migrate\n      ports:\n", "  ingress:\n    - ports:\n", "files"),
+    ("the cluster forgets the other program", ".github/scripts/cluster.sh", 'kube apply --kustomize "/repo/$lab"', "kube apply --kustomize /repo/k8s/clouds/kind", "files"),
+    ("the releases begin before the tables", ".github/scripts/cluster.sh", "  kube --namespace shop wait --for=condition=complete --timeout=240s job/migrate\nfi\nkube apply --kustomize \"/repo/$lab\"\n", "fi\nkube apply --kustomize \"/repo/$lab\"\nkube --namespace shop wait --for=condition=complete --timeout=240s job/migrate\n", "files"),
+    ("ready without the doorman", REAL, "        path: /health/ready\n        port: 8080\n", "        path: /health/ready\n        port: 8081\n", "files"),
+    ("the job forgets which program", JOB, "lab=(LAB=k8s/real)", "lab=()", "scripts"),
+    ("both programs are counted as one", MANY, 'f"real {name}" if program == "real" else name', "name", "many"),
+    ("the real program need not be tried", MANY, '*(f"real {one}" for one in REAL)', "", "many"),
+    ("the real program is not tried", LIST, '  "real good refuses dies"\n', "", "files"),
     ("a Kubernetes that nobody tested", PARTS, "kindest/node:v1.35.8", "kindest/node:v1.37.0", "files"),
     ("the walker is not on a cloud", "k8s/clouds/azure/kustomization.yaml", "  - ../../walk\n", "", "files"),
     ("a cloud that nobody listed", "k8s/clouds/clouds.json", '  "gcp": "GKE"\n', '  "gcp": "GKE",\n  "oci": "OKE"\n', "files"),

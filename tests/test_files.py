@@ -13,6 +13,9 @@ sys.path.insert(0, str(ROOT / ".github" / "scripts"))
 import places  # noqa: E402
 
 K8S = ROOT / "k8s"
+# The program of webhook-platform and the database that it was tested with, each as its own repository names it.
+PROGRAM = "ghcr.io/oplf-svg/webhook-platform@sha256:fee9de2202932d196665648d5de0f67fe64598c3e1ce0cd12758ffc1a56059e4"
+DATABASE = "docker.io/library/postgres:18.7@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b"
 GATE = json.loads((ROOT / "gate.json").read_text())
 CLOUDS = json.loads((K8S / "clouds" / "clouds.json").read_text())
 
@@ -43,7 +46,8 @@ class Images(unittest.TestCase):
         found = [line.strip() for path in yaml_files(K8S) for line in path.read_text().splitlines() if re.match(r"\s*(- )?image:", line)]
         self.assertGreaterEqual(len(found), 3)
         for line in found:
-            self.assertRegex(line, r"^(- )?image: docker\.io/[a-z0-9/]+:[A-Za-z0-9.-]+@sha256:[0-9a-f]{64}$")
+            # The program has no tag that means something, only its fingerprint.
+            self.assertRegex(line, r"^(- )?image: (docker\.io/[a-z0-9/]+:[A-Za-z0-9.-]+|ghcr\.io/oplf-svg/webhook-platform)@sha256:[0-9a-f]{64}$")
 
     def test_every_part_of_the_cluster_has_its_fingerprint(self):
         parts = dict(line.split("=", 1) for line in text(".github", "parts.env").splitlines() if line and not line.startswith("#"))
@@ -56,7 +60,7 @@ class Images(unittest.TestCase):
 class Neutral(unittest.TestCase):
     def test_no_cloud_is_named_in_what_is_the_same_everywhere(self):
         names = r"\b(aws|eks|amazon|azure|aks|microsoft|gcp|gke|google|oci|oke|oracle|ecr|acr)\b"
-        for place in (K8S / "base", K8S / "walk", K8S / "walls", K8S / "list", ROOT / "standin", ROOT / "front", ROOT / "clients", ROOT / "count"):
+        for place in (K8S / "base", K8S / "walk", K8S / "walls", K8S / "list", K8S / "real", ROOT / "realapp", ROOT / "standin", ROOT / "front", ROOT / "clients", ROOT / "count"):
             for path in place.rglob("*"):
                 if path.is_file() and path.suffix in (".yaml", ".yml", ".py", ".conf"):
                     self.assertIsNone(re.search(names, path.read_text(), re.IGNORECASE), path)
@@ -180,7 +184,11 @@ class Release(unittest.TestCase):
         self.assertEqual(lists("1"), once)
         for nonsense in ("", "0", "x", "-1", "100", "2; id", "2 3", "02"):
             self.assertEqual(lists(nonsense, code=2), "", nonsense)
-        tried = [word for words in once for word in words.split()]
+        real = [words.split()[1:] for words in once if words.startswith("real ")]
+        tried = [word for words in once if not words.startswith("real ") for word in words.split()]
+        # With the program of webhook-platform only what a setting can do to it, each once.
+        many = re.search(r'^REAL = \((.*)\)$', text("count", "many.py"), re.MULTILINE)[1]
+        self.assertEqual(real, [re.findall(r'"([a-z-]+)"', many)])
         refused = {"cannot", "walls"}
         for repeat in (2, 20):
             many = lists(str(repeat))
@@ -223,6 +231,81 @@ class Release(unittest.TestCase):
         for path in yaml_files(K8S / "base"):
             for word in ("kind: Role", "kind: ClusterRole", "kind: ServiceAccount", "serviceAccountName"):
                 self.assertNotIn(word, path.read_text(), path)
+
+
+class RealProgram(unittest.TestCase):
+    """The program of webhook-platform instead of the stand-in, in the same Rollout, so that the gate, the walker, the walls
+    and the counting stay what they are."""
+
+    program, database = text("k8s", "real", "program.yaml"), text("k8s", "real", "database.yaml")
+    network = text("k8s", "real", "network.yaml")
+
+    def test_it_is_put_on_what_runs_in_ci_anyway(self):
+        overlay = text("k8s", "real", "kustomization.yaml")
+        self.assertIn("  - ../clouds/kind\n  - ../../realapp\n", overlay)
+        self.assertIn("      kind: Rollout\n      name: standin\n", overlay)
+
+    def test_the_program_and_its_database_are_these(self):
+        self.assertEqual(re.findall(r"image: (.*)$", self.program, re.MULTILINE), ["docker.io/library/python:3.14.9-slim-trixie@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8", PROGRAM])
+        self.assertEqual(re.findall(r"image: (.*)$", self.database, re.MULTILINE), [DATABASE, PROGRAM])
+
+    def test_a_release_changes_only_which_feeds_file_it_reads(self):
+        # The walker may change NOTE and FAIL, in the one container, and nothing else (k8s/walk/policy.yaml).
+        program = self.program.split("path: /spec/template/spec/containers/0\n")[1].split("\n- op: ")[0]
+        self.assertEqual(re.findall(r"- name: (NOTE|FAIL|RELEASE|[A-Z_]{5,})$", program, re.MULTILINE), ["NOTE", "FAIL", "RELEASE"])
+        self.assertIn('args: [/app/api/Platform.Api.dll, "--PLATFORM_FEEDS=/etc/feeds/$(FAIL)feeds.json"]', program)
+        there = {path.name for path in (ROOT / "realapp").glob("*feeds.json")}
+        # A release that is good or refuses finds its file, and one that dies finds none.
+        self.assertEqual(there, {"feeds.json", "refusesfeeds.json"})
+
+    def test_the_doorman_is_beside_it_and_not_a_container_of_the_release(self):
+        doorman = self.program.split("path: /spec/template/spec/initContainers\n")[1].split("\n- op: ")[0]
+        self.assertIn("restartPolicy: Always\n", doorman)
+        self.assertIn("fieldPath: metadata.labels['rollouts-pod-template-hash']", doorman)
+        self.assertIn('- {name: PROGRAM_PORT, value: "8081"}', doorman)
+        self.assertIn('ASPNETCORE_HTTP_PORTS: "8081"', text("k8s", "real", "settings.yaml"))
+        self.assertIn("path: /spec/ports/0/targetPort\n  value: 8080\n", text("k8s", "real", "service.yaml"))
+
+    def test_it_goes_on_answering_for_a_moment_when_it_is_asked_to_stop(self):
+        # It stops listening at once when it is asked to (webhook-platform, docs/container.md), and it has no shell.
+        self.assertIn("preStop:\n        sleep:\n          seconds: 5\n", self.program)
+        grace = int(re.search(r"terminationGracePeriodSeconds\n  value: (\d+)", self.program)[1])
+        self.assertGreater(grace, 5 + 25)
+
+    def test_it_is_ready_only_when_the_doorman_passes_the_question_on(self):
+        ready = self.program.split("    readinessProbe:\n")[1].split("    livenessProbe:\n")[0]
+        self.assertIn("path: /health/ready\n        port: 8080\n", ready)
+
+    def test_it_signs_in_with_a_password_setting_to_a_database_that_stays_inside(self):
+        overlay = text("k8s", "real", "settings.yaml")
+        self.assertIn("PLATFORM_DATABASE_SIGN_IN: password\n", overlay)
+        pods = int(re.search(r"replicas: (\d+)", text("k8s", "base", "rollout.yaml"))[1]) + 2
+        each = int(re.search(r"Maximum Pool Size=(\d+)", overlay)[1])
+        # PostgreSQL takes 100 connections, and three are kept for its own use.
+        self.assertLess(pods * each, 90)
+        self.assertNotIn("emptyDir: {}", self.database)
+
+    def test_every_pod_of_it_gives_up_its_rights(self):
+        for text_ in (self.program, self.database):
+            for word in ("allowPrivilegeEscalation: false", "readOnlyRootFilesystem: true", "drop: [ALL]"):
+                self.assertEqual(text_.count(word), 2, word)
+        self.assertEqual(self.database.count("automountServiceAccountToken: false"), 2)
+        self.assertEqual(self.database.count("runAsNonRoot: true"), 2)
+
+    def test_only_the_program_and_the_migration_reach_the_database(self):
+        rules = len(re.findall(r"^    - (?:from|to|ports):", self.network, re.MULTILINE))
+        self.assertEqual(len(re.findall(r"ports:$", self.network, re.MULTILINE)), rules)
+        self.assertNotIn("ipBlock", self.network)
+        self.assertEqual(re.findall(r"port: (\d+)", self.network), ["5432"] * len(re.findall(r"port: ", self.network)))
+        self.assertEqual(re.findall(r"app: ([a-z]+)", self.network.split("  name: database\n")[1].split("\n---\n")[0]), ["postgres", "standin", "migrate"])
+
+    def test_the_cluster_takes_it_when_the_job_says_so(self):
+        script = text(".github", "scripts", "cluster.sh")
+        self.assertIn('lab="${LAB:-k8s/clouds/kind}"\n', script)
+        self.assertIn('kube apply --kustomize "/repo/$lab"\n', script)
+        self.assertIn("for part in k8s standin front realapp; do", script)
+        # The tables are there before the Rollout is, whose time to become ready begins at once.
+        self.assertLess(script.index("condition=complete --timeout=240s job/migrate"), script.index('kube apply --kustomize "/repo/$lab"'))
 
 
 class Walls(unittest.TestCase):

@@ -65,7 +65,8 @@ for name in "$@"; do
   python3 count/judge.py --scenario "$name" --counted "$out/$name.counted.json" --clients "$out/$name.clients.jsonl" \
     --status "$out/$name.status.json" | tee -a "$out/summary.md" || failed+=("$name")
   # The same second by second, as small as possible, for a page that draws it. It decides nothing.
-  if python3 count/record.py --scenario "$name" --clients "$out/$name.clients.jsonl" --analysis "$out/$name.analysis.json" > "$out/$name.record.json"; then
+  # Not for the program of webhook-platform: who draws these knows one release of each name.
+  if [ ! -f "$out/program.txt" ] && python3 count/record.py --scenario "$name" --clients "$out/$name.clients.jsonl" --analysis "$out/$name.analysis.json" > "$out/$name.record.json"; then
     echo "recording: $(cat "$out/$name.record.json")"
   fi
   echo "::endgroup::"

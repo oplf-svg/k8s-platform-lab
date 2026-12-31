@@ -50,6 +50,9 @@ class Place(unittest.TestCase):
         only = mock.patch.object(many, "SCENARIOS", {name: judge.SCENARIOS[name] for name in self.names})
         only.start()
         self.addCleanup(only.stop)
+        real = mock.patch.object(many, "REAL", ())
+        real.start()
+        self.addCleanup(real.stop)
 
     def result(self, how_many, **env):
         with contextlib.redirect_stdout(io.StringIO()) as said:
@@ -61,6 +64,30 @@ class Place(unittest.TestCase):
 
     def all_of(self, how_many):
         return [job(self.folder, name, number) for number in range(how_many) for name in self.names]
+
+
+class TwoPrograms(Place):
+    """The same release tried with each program is two things, and both have to be there."""
+
+    names = ("good", "refuses")
+
+    def test_each_program_needs_its_own_runs(self):
+        self.all_of(1)
+        with mock.patch.object(many, "REAL", ("good",)):
+            code, said = self.result(1)
+            self.assertEqual(code, 1)
+            self.assertIn("real good: 0 good runs, and 1 have to be there", said)
+            (job(self.folder, "good", 7) / "program.txt").write_text("real\n")
+            code, said = self.result(1)
+            self.assertEqual(code, 0, said)
+            self.assertIn("| real good | 1 |", said)
+
+    def test_a_program_that_nobody_knows(self):
+        places = self.all_of(1)
+        (places[0] / "program.txt").write_text("other\n")
+        code, said = self.result(1)
+        self.assertEqual(code, 1)
+        self.assertIn("good: it is not known", said)
 
 
 class Many(Place):

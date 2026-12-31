@@ -11,7 +11,7 @@ import unittest
 SCRIPTS = pathlib.Path(__file__).resolve().parent.parent / ".github" / "scripts"
 # It writes down that it was asked, and the one that FAIL names by its number fails.
 ASKED = """#!/bin/sh
-echo "$(basename "$0")${*:+ }$*${BREAK:+ while $BREAK}${GITHUB_RUN_ATTEMPT:+ at try $GITHUB_RUN_ATTEMPT}" >> "$LOG"
+echo "$(basename "$0")${*:+ }$*${LAB:+ in $LAB}${BREAK:+ while $BREAK}${GITHUB_RUN_ATTEMPT:+ at try $GITHUB_RUN_ATTEMPT}" >> "$LOG"
 if [ "$(basename "$0")" = git ]; then echo the-tree; fi
 [ "$(grep -c . "$LOG")" -ne "$FAIL" ]
 """
@@ -39,6 +39,8 @@ class Red(unittest.TestCase):
             log = [line.removesuffix(" at try 2") for line in log]
             self.tree = place / "build" / "public" / "tree.txt"
             self.tree = self.tree.read_text() if self.tree.exists() else ""
+            program = place / "build" / "public" / "program.txt"
+            self.program = program.read_text() if program.exists() else ""
             page = (place / "page").read_text() if (place / "page").exists() else ""
         return done.returncode, log, page
 
@@ -68,6 +70,11 @@ class Red(unittest.TestCase):
         self.assertEqual(self.tree, "the-tree\n")
         code, log, page = self.asked("job.sh", "run-07", "cannot", "walls", "few", "slow", others=others)
         self.assertEqual(log, [tree, "cluster.sh few slow", "cannot.sh", "walls.sh", "releases.sh few slow while .github/scripts/break.sh"])
+        # With the program of webhook-platform another cluster, and the page says so.
+        page = self.red_at_each("job.sh", "run-07", "real", "good", "refuses", others=others, all_of_it=[
+            tree, "cluster.sh good refuses in k8s/real", "releases.sh good refuses while .github/scripts/break.sh"])
+        self.assertEqual(page, "what was seen\nThe next releases are of the program of webhook-platform.\n")
+        self.assertEqual(self.program, "real\n")
 
     def test_the_sum(self):
         self.red_at_each("together.sh", "20", all_of_it=["git rev-parse HEAD^{tree}", "python3 count/many.py build/all 20 the-tree"])

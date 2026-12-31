@@ -1,0 +1,6 @@
+{
+  "feeds": [
+    {"name": "good", "shop": "made-up", "secrets": ["whsec_bm90LWEtc2VjcmV0LW9ubHktZm9yLXRlc3Rz"]},
+    {"name": "forged", "shop": "made-up", "secrets": ["whsec_bm90LWEtc2VjcmV0LW5vYm9keS1zaWducy13aXRoLWl0"]}
+  ]
+}
