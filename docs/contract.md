@@ -16,8 +16,8 @@ be checked against the same list.
 
 ## The stand-in
 
-Until the program of webhook-platform has an image, a stand-in answers in its place. It answers the same addresses in the
-same way, and a setting says how it fails.
+A stand-in answers in the place of the program of webhook-platform. It answers the same addresses in the same way, and a
+setting says how it fails.
 
 | Setting `FAIL` | What it does |
 |---|---|
@@ -29,6 +29,13 @@ same way, and a setting says how it fails.
 | `slow` | Answers as it should, after 3 seconds |
 | `never-ready` | Runs, but never says that it is ready |
 | `dies` | Ends at once |
+
+## With the program of webhook-platform
+
+One cluster of each run puts [the program itself](../k8s/real) in the stand-in's place, from one image for the old release
+and the new one. Only a setting makes a release bad: `refuses` reads another secret for the good feed, and `dies` names a
+file of feeds that is not there. The database is thrown away with the cluster, and no worker runs, so a 202 says stored and
+nothing about handled. The cluster lets only images of the list start; it does not check their signature.
 
 ## What can happen
 

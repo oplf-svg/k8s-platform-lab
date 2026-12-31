@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source .github/parts.env
+# Which folder of k8s is put into the cluster. k8s/real is the same with the program of webhook-platform.
+lab="${LAB:-k8s/clouds/kind}"
 [ $# -gt 0 ] || { echo "Which releases?"; exit 2; }
 mkdir -p build
 
@@ -34,11 +36,18 @@ kube apply --server-side --namespace argo-rollouts --filename - < build/rollouts
 kube --namespace argo-rollouts rollout status deployment/argo-rollouts --timeout 180s
 
 docker exec lab-control-plane mkdir -p /repo
-for part in k8s standin front; do docker cp --quiet "$part" "lab-control-plane:/repo/$part"; done
+for part in k8s standin front realapp; do docker cp --quiet "$part" "lab-control-plane:/repo/$part"; done
 # First the list, so that the walker finds it. On a cloud the merged one is there.
 kube apply --filename /repo/k8s/base/namespace.yaml
 printf '%s\n' "$@" | kube --namespace shop create configmap releases --from-file releases.txt=/dev/stdin
-kube apply --kustomize /repo/k8s/clouds/kind
+if [ "$lab" = k8s/real ]; then
+  # First the database and its tables. Without them no pod becomes ready, and the first release would be given up after 120
+  # seconds, with nothing to go back to.
+  kube apply --filename /repo/k8s/real/settings.yaml --filename /repo/k8s/real/database.yaml
+  kube --namespace shop rollout status deployment/postgres --timeout 180s
+  kube --namespace shop wait --for=condition=complete --timeout=240s job/migrate
+fi
+kube apply --kustomize "/repo/$lab"
 for part in front prometheus; do kube --namespace shop rollout status "deployment/$part" --timeout 240s; done
 kube --namespace shop wait --for=jsonpath='{.status.phase}'=Healthy --timeout=240s rollout/standin
 

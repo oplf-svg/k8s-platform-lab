@@ -1,0 +1,22 @@
+# The program of webhook-platform in the place of the stand-in, for a cluster in CI. The Rollout keeps its name, so the gate,
+# the walker, the walls and the counting are what they are with the stand-in.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../clouds/kind
+  - ../../realapp
+  - database.yaml
+  - network.yaml
+  - settings.yaml
+patches:
+  - path: program.yaml
+    target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: Rollout
+      name: standin
+  - path: service.yaml
+    target:
+      version: v1
+      kind: Service
+      name: standin

@@ -22,6 +22,10 @@ from judge import SCENARIOS, judge  # noqa: E402
 ROWS = {"unasked": 8, "blind": 9, "restarted": 14, "interrupted": 15}
 
 
+# What is also tried with the program of webhook-platform: only what a setting can do to it.
+REAL = ("good", "refuses", "dies")
+
+
 def sure(runs):
     """95% sure that it fails in less than so many of a hundred runs, when none of these failed."""
     return round(100 * (1 - 0.05 ** (1 / runs)), 1)
@@ -45,7 +49,10 @@ def look_at(folder, gate):
             first = min((line for line in clients if line.get("release")), key=lambda line: line["at"], default={})
             errors = counted["seen errors"]
             seconds = max((took for release, took in counted["seconds from first to last answer"].items() if release != first.get("release")), default=0.0)
-        yield place.name, name, print_of, errors, seconds, wrong
+        program = (place / "program.txt").read_text().strip() if (place / "program.txt").exists() else ""
+        if program not in ("", "real"):
+            wrong = wrong or ["it is not known"]
+        yield place.name, f"real {name}" if program == "real" else name, print_of, errors, seconds, wrong
 
 
 def other_files(folder, tree):
@@ -72,7 +79,7 @@ def put_together(lines, how_many):
             problems.append(f"{job}, {name}: {'; '.join(wrong)}")
         else:
             table.setdefault(name, []).append((errors, seconds))
-    for name in SCENARIOS:
+    for name in [*SCENARIOS, *(f"real {one}" for one in REAL)]:
         there = len(table.get(name, []))
         if there != how_many:
             problems.append(f"{name}: {there} good runs, and {how_many} have to be there")

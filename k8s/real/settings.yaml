@@ -1,0 +1,12 @@
+# What every release has alike. Nothing in here is secret: the database has no password and takes whom the walls let through.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform
+  namespace: shop
+data:
+  PLATFORM_DATABASE: "Host=postgres;Database=platform;Username=platform;Maximum Pool Size=4"
+  # Without it the program wants a token of a cloud.
+  PLATFORM_DATABASE_SIGN_IN: password
+  # The doorman listens where the program would.
+  ASPNETCORE_HTTP_PORTS: "8081"

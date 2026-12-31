@@ -1,0 +1,109 @@
+# What is different in the Rollout when the program of webhook-platform answers. A release still changes NOTE and FAIL and
+# nothing else: FAIL is the beginning of the name of the feeds file that the program reads.
+- op: replace
+  path: /spec/template/spec/securityContext/runAsUser
+  value: 1654
+- op: replace
+  path: /spec/template/spec/securityContext/runAsGroup
+  value: 1654
+# 5 seconds in which it still answers, and 25 that the program takes at most to finish.
+- op: replace
+  path: /spec/template/spec/terminationGracePeriodSeconds
+  value: 40
+# The program names neither the release nor the pod, and the gate reads only the new release. A sidecar ends after the
+# program has ended, so it is there for as long as the program answers.
+- op: add
+  path: /spec/template/spec/initContainers
+  value:
+    - name: doorman
+      image: docker.io/library/python:3.14.9-slim-trixie@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+      restartPolicy: Always
+      command: [python3, -I, /doorman/doorman.py]
+      env:
+        - {name: PROGRAM_PORT, value: "8081"}
+        - name: RELEASE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.labels['rollouts-pod-template-hash']
+      ports:
+        - name: http
+          containerPort: 8080
+      resources:
+        requests:
+          cpu: 10m
+          memory: 30Mi
+        limits:
+          memory: 96Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - name: doorman
+          mountPath: /doorman
+          readOnly: true
+- op: replace
+  path: /spec/template/spec/containers/0
+  value:
+    name: standin
+    image: ghcr.io/oplf-svg/webhook-platform@sha256:fee9de2202932d196665648d5de0f67fe64598c3e1ce0cd12758ffc1a56059e4
+    # The entry point of the image is dotnet. A setting on the command line needs no new image and no new right of the walker.
+    args: [/app/api/Platform.Api.dll, "--PLATFORM_FEEDS=/etc/feeds/$(FAIL)feeds.json"]
+    envFrom:
+      - configMapRef:
+          name: platform
+    env:
+      # A release changes these two, as with the stand-in.
+      - name: NOTE
+        value: one
+      - name: FAIL
+        value: ""
+      - name: RELEASE
+        valueFrom:
+          fieldRef:
+            fieldPath: metadata.labels['rollouts-pod-template-hash']
+    # Asked through the doorman: ready means that it listens, and that the program behind it can reach its database.
+    readinessProbe:
+      httpGet:
+        path: /health/ready
+        port: 8080
+      periodSeconds: 2
+      timeoutSeconds: 6
+      failureThreshold: 2
+    livenessProbe:
+      httpGet:
+        path: /health/live
+        port: 8081
+      periodSeconds: 10
+      timeoutSeconds: 5
+      failureThreshold: 3
+    # It stops listening as soon as it is asked to stop, and the front may still send to it for a moment.
+    lifecycle:
+      preStop:
+        sleep:
+          seconds: 5
+    resources:
+      requests:
+        cpu: 50m
+        memory: 100Mi
+      limits:
+        memory: 256Mi
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+    volumeMounts:
+      - name: feeds
+        mountPath: /etc/feeds
+        readOnly: true
+- op: replace
+  path: /spec/template/spec/volumes
+  value:
+    - name: doorman
+      configMap:
+        name: doorman
+    - name: feeds
+      configMap:
+        name: feeds

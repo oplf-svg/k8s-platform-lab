@@ -18,7 +18,8 @@ stands beside what was calculated before it.
 |---|---|
 | [What it has to survive](docs/contract.md) | 19 things that can happen, what must be true afterwards, and what is not covered |
 | [What a bad release is](docs/decisions/0001-bad-release.md) | The numbers, why they are these, and what they let through |
-| [The stand-in](standin/app.py) | Answers like the program of webhook-platform and fails on purpose, until that program has an image |
+| [The stand-in](standin/app.py) | Answers like the program of webhook-platform and fails on purpose, also in ways that a setting of the real program cannot |
+| [The real program](k8s/real) | One more cluster tries it in the stand-in's place, from its signed image: a good release, one with a wrong secret and one with a settings file that is not there. [Beside it](realapp/doorman.py) a small program names the release. Nothing measured with it stands here yet |
 | [The clients](clients/clients.py) | Send each request once, whatever the answers do, and write down what came back |
 | [The front](front/nginx.conf) | Writes one line for each answer. It repeats nothing and hides nothing. [Beside it](front/tally.py) the lines become numbers |
 | [Counted from outside](count/count.py) | Compares both lists, request by request. Anything that is not explained ends the run |
