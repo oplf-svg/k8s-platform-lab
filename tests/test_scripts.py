@@ -71,8 +71,8 @@ class Red(unittest.TestCase):
         code, log, page = self.asked("job.sh", "run-07", "cannot", "walls", "few", "slow", others=others)
         self.assertEqual(log, [tree, "cluster.sh few slow", "cannot.sh", "walls.sh", "releases.sh few slow while .github/scripts/break.sh"])
         # With the program of webhook-platform another cluster, and the page says so.
-        page = self.red_at_each("job.sh", "run-07", "real", "good", "refuses", others=others, all_of_it=[
-            tree, "cluster.sh good refuses in k8s/real", "releases.sh good refuses while .github/scripts/break.sh"])
+        page = self.red_at_each("job.sh", "run-07", "real", "good", "refuses", others=(*others, "database-walls.sh"), all_of_it=[
+            tree, "cluster.sh good refuses in k8s/real", "database-walls.sh", "releases.sh good refuses while .github/scripts/break.sh"])
         self.assertEqual(page, "what was seen\nThe next releases are of the program of webhook-platform.\n")
         self.assertEqual(self.program, "real\n")
 
@@ -81,6 +81,34 @@ class Red(unittest.TestCase):
         self.assertEqual(self.asked("together.sh")[1][1], "python3 count/many.py build/all 1 the-tree")
         # An empty word is not one time.
         self.assertEqual(self.asked("together.sh", "")[1][1], "python3 count/many.py build/all  the-tree")
+
+
+class Cause(unittest.TestCase):
+    """"dies" has to die of the file that is not there. A pod that never gets ready for another reason looks the same from outside."""
+
+    def asked(self, said, seconds="1"):
+        with tempfile.TemporaryDirectory() as folder:
+            place = pathlib.Path(folder)
+            docker = place / "docker"
+            docker.write_text('#!/bin/sh\ncase "$*" in\n  *"get pod"*) echo pod/one ;;\n  *"logs pod/one --container standin"*) printf "%s\\n" "$SAID" ;;\n'
+                              '  *"logs --selector"*) : ;;\n  *) exit 1 ;;\nesac\n')
+            docker.chmod(0o755)
+            done = subprocess.run(["bash", str(SCRIPTS / "cause.sh"), str(place / "cause"), seconds], capture_output=True, text=True,
+                                  env={**os.environ, "PATH": f"{place}:{os.environ['PATH']}", "SAID": said})
+            return done.returncode, (place / "cause").read_text() if (place / "cause").exists() else None
+
+    def test_the_missing_file(self):
+        line = "Unhandled exception. System.IO.FileNotFoundException: Could not find file '/etc/feeds/diesfeeds.json'."
+        self.assertEqual(self.asked(f"before\n{line}\nafter"), (0, line + "\n"))
+
+    def test_any_other_end(self):
+        for said in ("", "Unhandled exception. PLATFORM_DATABASE is not set.", "Could not find file '/etc/feeds/feeds.json'."):
+            self.assertEqual(self.asked(said), (1, None), said)
+
+    def test_it_is_asked_while_the_release_is_tried(self):
+        script = (SCRIPTS / "releases.sh").read_text()
+        self.assertIn('if [ "$name" = dies ] && [ -f "$out/program.txt" ]; then\n    bash .github/scripts/cause.sh "$out/$name.cause.txt" &\n    cause=$!\n', script)
+        self.assertLess(script.index("python3 clients/clients.py"), script.index('if [ -n "$cause" ]; then wait "$cause" || failed+=("$name, for its cause"); fi'))
 
 
 class Text(unittest.TestCase):

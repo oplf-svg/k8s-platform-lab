@@ -55,3 +55,18 @@ to be open, because a way that was never open proves nothing when it is closed.
 - **In this cluster the second wall is kept by a program that comes with kind,** and when it is away or too busy, it lets everything
   through. On a cloud another one keeps it.
 - **Prometheus and the controller are not tried from inside,** because there is no program in them that can open a connection.
+
+## Around the database
+
+In the cluster with the program of webhook-platform there is a database, and only that program and the job that makes the tables
+[may reach it](../k8s/real/network.yaml). [This is tried](../.github/scripts/database-walls.sh) in that cluster, in the same way.
+
+| Tried | Has to be |
+|---|---|
+| the front to the database | closed |
+| the walker to the database | closed |
+| the database to the internet | closed |
+| the database to the front | closed |
+| the database to the program | closed |
+| a pod of the program to the internet | closed |
+| a pod of the program to the database | open |

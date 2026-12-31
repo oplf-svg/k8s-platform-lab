@@ -59,6 +59,25 @@ numbers stay here.
 
 In all eight together, 73,000 requests, both lists agreed in every line, and no request left late.
 
+## What one run measured with the program of webhook-platform
+
+The run of 31 December 2026, 23:01 UTC, of [pull request 7](https://github.com/oplf-svg/k8s-platform-lab/pull/7): the signed
+image of commit `f0211ad` in the stand-in's place, one time each, 50 requests a second. GitHub keeps
+[its page](https://github.com/oplf-svg/k8s-platform-lab/actions/runs/53052441492) for 90 days, so until about 31 March 2027.
+
+| Release | Stopped by | Seconds in which it answered | Errors that clients saw | Calculated before | Stand-in, same run |
+|---|---|---|---|---|---|
+| refuses every good request | the early look, at 91.9% wrong | 19.3 | 93 of 6,500 requests | 90, in 99 of 100 below 118 | 73 errors, 18.1 seconds |
+| its file of feeds is not there | not ready in 120 seconds | never | 0 of 11,000 | 0 | 0 errors (ends at once) |
+| good | nothing, all five looks passed twice | stayed | 0 of 15,000 | | 0 of 15,000 |
+
+In all three, 32,500 requests, both lists agreed in every line and no request left late. Two answers of the old release, while the
+missing file was tried, took longer than 1 second; no other answer did.
+
+That run did not ask the pod without its file why it ended, so it shows that this release never got ready and not that the
+missing file was the reason. Later runs ask. One run is not how often, and both releases came from one image: nothing here
+tried a change from one build to another, or a fault of the program's own.
+
 ## What it lets through
 
 - A release with 2% errors passes the first step every second time. The second step looks again, with half of the pods.

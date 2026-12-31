@@ -45,7 +45,13 @@ if [ "$lab" = k8s/real ]; then
   # seconds, with nothing to go back to.
   kube apply --filename /repo/k8s/real/settings.yaml --filename /repo/k8s/real/database.yaml
   kube --namespace shop rollout status deployment/postgres --timeout 180s
-  kube --namespace shop wait --for=condition=complete --timeout=240s job/migrate
+  if ! kube --namespace shop wait --for=condition=complete --timeout=240s job/migrate; then
+    # Why, before the cluster is gone.
+    kube --namespace shop get pod --output wide
+    kube --namespace shop logs --selector app=migrate --prefix --tail 40
+    kube --namespace shop logs deployment/postgres --tail 40
+    exit 1
+  fi
 fi
 kube apply --kustomize "/repo/$lab"
 for part in front prometheus; do kube --namespace shop rollout status "deployment/$part" --timeout 240s; done

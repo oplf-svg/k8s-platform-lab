@@ -45,11 +45,22 @@ for name in "$@"; do
   # that none of them reaches it, and then nothing was tried.
   rate=50
   if [ "$name" = unasked ]; then rate=2; fi
-  if [ -n "${BREAK:-}" ]; then bash "$BREAK" "$name" & fi
+  broke=""
+  if [ -n "${BREAK:-}" ]; then
+    bash "$BREAK" "$name" &
+    broke=$!
+  fi
+  # With the program of webhook-platform, "dies" has to die of its missing file and of nothing else.
+  cause=""
+  if [ "$name" = dies ] && [ -f "$out/program.txt" ]; then
+    bash .github/scripts/cause.sh "$out/$name.cause.txt" &
+    cause=$!
+  fi
   python3 clients/clients.py --front "$front" --run "$name" --seconds "$long" --rate "$rate" \
     --out "$out/$name.clients.jsonl" --status "$out/$name.status.json"
   # What the script did has to have worked.
-  if [ -n "${BREAK:-}" ]; then wait $!; fi
+  if [ -n "${BREAK:-}" ]; then wait "$broke"; fi
+  if [ -n "$cause" ]; then wait "$cause" || failed+=("$name, for its cause"); fi
   curl --fail --silent --show-error --max-time 60 --output "$out/$name.front.jsonl" "http://$front/lists/answers"
   # What is wrong in the numbers is said by the judge.
   python3 count/count.py --clients "$out/$name.clients.jsonl" --front "$out/$name.front.jsonl" --run "$name" > "$out/$name.counted.json" || true
