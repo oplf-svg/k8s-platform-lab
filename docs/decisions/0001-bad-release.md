@@ -59,34 +59,37 @@ numbers stay here.
 
 In all eight together, 73,000 requests, both lists agreed in every line, and no request left late.
 
-## What two runs measured with the program of webhook-platform
+## What three runs measured with the program of webhook-platform
 
 The signed image of commit `f0211ad` in the stand-in's place, in the night from 31 December 2026 to 1 January 2027, each release
 one time in each run, 50 requests a second:
-[pull request 7](https://github.com/oplf-svg/k8s-platform-lab/actions/runs/53052441492) (23:01 UTC) and
-[pull request 8](https://github.com/oplf-svg/k8s-platform-lab/actions/runs/53056732221) (23:39 UTC). GitHub keeps both pages for
-90 days.
+[pull request 7](https://github.com/oplf-svg/k8s-platform-lab/actions/runs/53052441492) (23:01 UTC),
+[pull request 8](https://github.com/oplf-svg/k8s-platform-lab/actions/runs/53056732221) (23:39 UTC) and
+[pull request 9](https://github.com/oplf-svg/k8s-platform-lab/actions/runs/53067334551) (01:11 UTC). GitHub keeps each page for 90 days.
 
 | Release | Run | Stopped by | Seconds in which it answered | Errors that clients saw | Stand-in, same run |
 |---|---|---|---|---|---|
 | refuses every good request | first | the early look, at 91.9% wrong | 19.3 | 93 of 6,500 | 73 errors, 18.1 seconds |
 | | second | the early look, at 93.5% wrong | 14.6 | 76 of 6,500 | 97 errors, 18.4 seconds |
+| | third | the early look, at 94.1% wrong | 8.9 | 54 of 6,500 | 62 errors, 13.8 seconds |
 | its file of feeds is not there | first | not ready in 120 seconds | never | 0 of 11,000 | 0 errors (ends at once) |
 | | second | not ready in 120 seconds | never | 0 of 11,000 | 0 errors (ends at once) |
+| | third | not ready in 120 seconds | never | 0 of 11,000 | 0 errors (ends at once) |
 | good | first | nothing, all five looks passed twice | stayed | 0 of 15,000 | 0 of 15,000 |
 | | second | nothing, all five looks passed twice | stayed | 0 of 15,000 | 0 of 15,000 |
+| | third | nothing, all five looks passed twice | stayed | 0 of 18,000 | 0 of 15,000 |
 
-Calculated before for the release that refuses: 90 errors, in 99 of 100 below 118. In each run 32,500 requests, both lists agreed
-in every line and no request left late. In the first run two answers of the old release, while the missing file was tried, took
-longer than 1 second; in the second run three did, and one each in the two other releases.
+Calculated before for the release that refuses: 90 errors, in 99 of 100 below 118. The first two runs sent 32,500 requests
+each, the third 35,500, because its `good` went on for 360 seconds. In each, both lists agreed in every line and no request left
+late. In the first run two answers of the old release, while the missing file was tried, took longer than 1 second; in the
+second run three did, and one each in the two other releases; in the third run one in `good` and one in `dies`.
 
-Only the second run asked the pod without its file why it ended: `Could not find file '/etc/feeds/diesfeeds.json'`. Only the
-second run tried the [walls around the database](../walls.md#around-the-database), 7 ways. In neither did the cluster look at the
-image's signature. Two runs are not how often, and all releases came from one image: nothing here tried a change from one build
-to another, or a fault of the program's own.
-
-Both runs were without the [look at the signature](../walls.md#who-signed-the-program). With it a new release waits once for
-that look, so the seconds of later runs are not to be compared directly with these.
+The second and third runs asked the pod without its file why it ended, `Could not find file '/etc/feeds/diesfeeds.json'`, and
+tried the [walls around the database](../walls.md#around-the-database), 7 ways. Only the third had the cluster
+[look at the image's signature](../walls.md#who-signed-the-program), and there the bad release that `refuses` went back while
+policy-controller's way to the registry was cut. That the release which refuses was back sooner in it is not put down to that look: the stand-in of
+the same run was sooner too, and it has no look. Three runs are not how often, and all releases came from one image: nothing here
+tried a change from one build to another, or a fault of the program's own.
 
 ## What it lets through
 

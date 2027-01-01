@@ -8,9 +8,10 @@ shop, customer or order in here is real.
 
 **Not proven yet.** It runs only in clusters inside of CI machines. Most releases are tried with a stand-in. One more cluster
 tries three with the signed program of webhook-platform, and what is written down of that are
-[two runs](docs/decisions/0001-bad-release.md#what-two-runs-measured-with-the-program-of-webhook-platform): they do not show how
-often. The walls around the database were tried in the second only, and no worker ran. That this cluster
-[looks at the image's signature](docs/walls.md#who-signed-the-program) is built and has run in no cluster.
+[three runs](docs/decisions/0001-bad-release.md#what-three-runs-measured-with-the-program-of-webhook-platform): they do not show how
+often, and no worker ran. In the third run only, the cluster
+[looked at the image's signature](docs/walls.md#who-signed-the-program), and a bad release went back with
+policy-controller's way to the registry cut.
 Nothing has run on a cloud. What each run counted is on its page under [Actions](../../actions/workflows/ci.yml) for 90 days.
 
 ## The claim

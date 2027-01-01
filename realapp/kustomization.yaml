@@ -1,6 +1,8 @@
 # What the program of webhook-platform needs beside it. The secrets are made up and for tests only: whoever reads this may
 # send requests to a cluster that is thrown away. The name of a feeds file is the setting FAIL and "feeds.json", so a release
 # that names a file that is not there ends at once.
+# The program takes a secret only with "whsec_" in front. In these files it is left off, so that a made-up one does not look
+# like a real key, and .github/scripts/cluster.sh puts it there in the copy that goes into the cluster.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 generatorOptions:

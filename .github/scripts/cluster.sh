@@ -48,6 +48,8 @@ kube --namespace argo-rollouts rollout status deployment/argo-rollouts --timeout
 
 docker exec lab-control-plane mkdir -p /repo
 for part in k8s standin front realapp; do docker cp --quiet "$part" "lab-control-plane:/repo/$part"; done
+# The program takes a secret only with this in front (realapp/kustomization.yaml). Only the copy in the cluster gets it.
+docker exec lab-control-plane sed -i 's/"secrets": \["/&whsec_/' /repo/realapp/feeds.json /repo/realapp/refusesfeeds.json
 # First the list, so that the walker finds it. On a cloud the merged one is there.
 kube apply --filename /repo/k8s/base/namespace.yaml
 printf '%s\n' "$@" | kube --namespace shop create configmap releases --from-file releases.txt=/dev/stdin

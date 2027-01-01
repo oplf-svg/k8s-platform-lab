@@ -73,7 +73,7 @@ In the cluster with the program of webhook-platform there is a database, and onl
 
 ## Who signed the program
 
-Built, and **not yet run in any cluster**. In the cluster with the program of webhook-platform,
+**One run** so far (below). In the cluster with the program of webhook-platform,
 [Sigstore policy-controller](https://docs.sigstore.dev/policy-controller/overview/) looks once: when a release with a new pod
 template comes in, which is when its ReplicaSet is made. It takes the program only with the
 [provenance that GitHub signed](https://docs.github.com/en/actions/concepts/security/artifact-attestations) for its image, made
@@ -89,12 +89,22 @@ not fetched again where it already is (`imagePullPolicy: IfNotPresent`).
 under a second rule that names another signer. Under that second rule, more pods of what runs and a pod made by hand have to
 get in, and a changed template must not. While the release that `refuses` runs, the second rule is put on and the way
 to the registry is cut for policy-controller: the release has to go back, with all of the old one ready. Then the second rule is
-taken off, and a new release has to be kept out, for the cut alone, while one that needs no registry still gets in. Done outside of any cluster, with the tester that policy-controller ships, the rule took the
-image and the one with another signer did not.
+taken off, and a new release has to be kept out, for the cut alone, while one that needs no registry still gets in.
+
+On 1 January 2027, in [the run of pull request 9](https://github.com/oplf-svg/k8s-platform-lab/actions/runs/53067334551), all of that came out as it has to:
+
+- The release that `refuses` was let in, and had gone back 13 seconds later, with the other rule on and the way to the registry
+  cut. The clients saw 54 errors of 6,500.
+- With the way still cut, another image got in and a new release of the program did not: the webhook did not answer within its
+  25 seconds. With the way back, it got in.
+
+It is one run, so it does not show how often. The new release that was kept out was asked for as a dry run of a ReplicaSet, and
+no Rollout made one. Only the way of policy-controller was cut: that the machine of the cluster needs no registry to go back was
+not tried.
 
 What it does not do, and what it costs:
 
-- A new release needs `ghcr.io` to answer. Without it nothing new comes in.
+- A new release needs `ghcr.io` to answer. Without it no new release of the program comes in.
 - A pod made or changed by hand is not looked at, nor a ReplicationController. Only the list holds them: one fingerprint for
   the program, which gets in with that image or not at all. In this cluster only who runs it can make a pod by hand: neither
   the walker nor Argo Rollouts may. Argo Rollouts may change one.
