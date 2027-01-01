@@ -10,8 +10,8 @@ shop, customer or order in here is real.
 tries three with the signed program of webhook-platform, and what is written down of that are
 [three runs](docs/decisions/0001-bad-release.md#what-three-runs-measured-with-the-program-of-webhook-platform): they do not show how
 often, and no worker ran. In the third run only, the cluster
-[looked at the image's signature](docs/walls.md#who-signed-the-program), and a bad release went back with its way to the
-registry cut.
+[looked at the image's signature](docs/walls.md#who-signed-the-program), and a bad release went back with
+policy-controller's way to the registry cut.
 Nothing has run on a cloud. What each run counted is on its page under [Actions](../../actions/workflows/ci.yml) for 90 days.
 
 ## The claim

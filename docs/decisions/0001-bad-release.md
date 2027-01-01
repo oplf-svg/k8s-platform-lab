@@ -86,8 +86,8 @@ second run three did, and one each in the two other releases; in the third run o
 
 The second and third runs asked the pod without its file why it ended, `Could not find file '/etc/feeds/diesfeeds.json'`, and
 tried the [walls around the database](../walls.md#around-the-database), 7 ways. Only the third had the cluster
-[look at the image's signature](../walls.md#who-signed-the-program), and there the bad release that `refuses` went back while the
-way to the registry was cut. That the release which refuses was back sooner in it is not put down to that look: the stand-in of
+[look at the image's signature](../walls.md#who-signed-the-program), and there the bad release that `refuses` went back while
+policy-controller's way to the registry was cut. That the release which refuses was back sooner in it is not put down to that look: the stand-in of
 the same run was sooner too, and it has no look. Three runs are not how often, and all releases came from one image: nothing here
 tried a change from one build to another, or a fault of the program's own.
 

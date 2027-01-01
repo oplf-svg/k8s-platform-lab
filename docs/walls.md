@@ -104,7 +104,7 @@ not tried.
 
 What it does not do, and what it costs:
 
-- A new release needs `ghcr.io` to answer. Without it nothing new comes in.
+- A new release needs `ghcr.io` to answer. Without it no new release of the program comes in.
 - A pod made or changed by hand is not looked at, nor a ReplicationController. Only the list holds them: one fingerprint for
   the program, which gets in with that image or not at all. In this cluster only who runs it can make a pod by hand: neither
   the walker nor Argo Rollouts may. Argo Rollouts may change one.
