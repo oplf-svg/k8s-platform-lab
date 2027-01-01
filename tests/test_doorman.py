@@ -5,6 +5,8 @@ import contextlib
 import http.client
 import json
 import pathlib
+import re
+import subprocess
 import sys
 import threading
 import unittest
@@ -125,11 +127,25 @@ class Doorman(unittest.TestCase):
 
 
 class Feeds(unittest.TestCase):
-    """The program takes a secret as "whsec_" and base64, and the clients sign with the bytes of the stand-in."""
+    """The program takes a secret as "whsec_" and base64, and the clients sign with the bytes of the stand-in. The files hold the
+    base64 alone."""
 
     def feeds(self, file):
-        return {one["name"]: base64.b64decode(one["secrets"][0].removeprefix("whsec_"), validate=True)
+        return {one["name"]: base64.b64decode(one["secrets"][0], validate=True)
                 for one in json.loads((ROOT / "realapp" / file).read_text())["feeds"]}
+
+    def test_the_cluster_puts_in_front_what_the_program_wants(self):
+        line = re.search(r"^docker exec lab-control-plane sed -i '(.*)' /repo/realapp/feeds\.json /repo/realapp/refusesfeeds\.json$",
+                         (ROOT / ".github" / "scripts" / "cluster.sh").read_text(), re.MULTILINE)
+        self.assertIsNotNone(line)
+        for file in ("feeds.json", "refusesfeeds.json"):
+            path = ROOT / "realapp" / file
+            self.assertNotIn("whsec_", path.read_text(), file)
+            made = subprocess.run(["sed", line[1], str(path)], capture_output=True, text=True, check=True).stdout
+            secrets = [secret for one in json.loads(made)["feeds"] for secret in one["secrets"]]
+            self.assertEqual(len(secrets), 2, file)
+            for secret in secrets:
+                self.assertRegex(secret, r"^whsec_(?!whsec_)[A-Za-z0-9+/]+=*$")
 
     def test_the_clients_can_sign_for_the_good_feed(self):
         feeds = self.feeds("feeds.json")

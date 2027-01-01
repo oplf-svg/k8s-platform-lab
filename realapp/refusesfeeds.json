@@ -1,6 +1,6 @@
 {
   "feeds": [
-    {"name": "good", "shop": "made-up", "secrets": ["whsec_bm90LWEtc2VjcmV0LW9mLWEtYmFkLXJlbGVhc2U="]},
-    {"name": "forged", "shop": "made-up", "secrets": ["whsec_bm90LWEtc2VjcmV0LW5vYm9keS1zaWducy13aXRoLWl0"]}
+    {"name": "good", "shop": "made-up", "secrets": ["bm90LWEtc2VjcmV0LW9mLWEtYmFkLXJlbGVhc2U="]},
+    {"name": "forged", "shop": "made-up", "secrets": ["bm90LWEtc2VjcmV0LW5vYm9keS1zaWducy13aXRoLWl0"]}
   ]
 }
