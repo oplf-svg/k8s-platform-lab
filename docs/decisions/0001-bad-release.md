@@ -85,6 +85,10 @@ second run tried the [walls around the database](../walls.md#around-the-database
 image's signature. Two runs are not how often, and all releases came from one image: nothing here tried a change from one build
 to another, or a fault of the program's own.
 
+Both runs were without the [look at the signature](../walls.md#who-signed-the-program). With it every new pod waits for that
+look, so seconds and errors of later runs hold it and are not to be compared directly with these; `good` then goes on for 360
+seconds instead of 300.
+
 ## What it lets through
 
 - A release with 2% errors passes the first step every second time. The second step looks again, with half of the pods.

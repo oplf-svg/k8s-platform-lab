@@ -394,6 +394,10 @@ class Signature(unittest.TestCase):
             self.assertRegex(sum, r"^[0-9a-f]{64}$")
             self.assertRegex(name, r"^[a-z0-9-]+\.yaml$")
 
+    def test_no_connection_outlives_the_cut_and_a_good_release_has_its_time(self):
+        self.assertRegex(text(".github", "scripts", "signature.sh"), r"delete networkpolicy registry-and-trust\n(#.*\n)*sleep 100\n")
+        self.assertIn('  if [ "$name" = good ] && [ -f "$out/program.txt" ]; then long=360; fi\n', text(".github", "scripts", "releases.sh"))
+
     def test_its_walls(self):
         walls, registry = text("k8s", "signature", "network.yaml").split("\n---\n")
         # Port 443 to every address is in the second rule only, and that one is taken away to try.

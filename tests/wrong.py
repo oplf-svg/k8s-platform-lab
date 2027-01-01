@@ -340,6 +340,8 @@ MISTAKES = [
     ("a wrong signature is only warned about", "k8s/signature/policy.yaml", "  name: webhook-platform-signed\nspec:\n", "  name: webhook-platform-signed\nspec:\n  mode: warn\n", "files"),
     ("the program gets in unlooked", "k8s/signature/policy.yaml", '    - glob: "index.docker.io/prom/prometheus*"\n', '    - glob: "index.docker.io/prom/prometheus*"\n    - glob: "ghcr.io/**"\n', "files"),
     ("a pod that gets in under the other rule is not seen", ".github/scripts/signature.sh", '  echo "The pod was not $1: $2. The last answer: $said"\n', '  return 0\n', "scripts"),
+    ("an open connection goes around the cut", ".github/scripts/signature.sh", "sleep 100\n", "", "files"),
+    ("a good release has no time for the look at each pod", RELEASES, "then long=360; fi", "then long=300; fi", "files"),
     ("any refusal will do", ".github/scripts/signature.sh", 'grep --quiet --extended-regexp "$3" <<< "$said"', "true", "scripts"),
     ("the program may go to the database only while it migrates", OVERLAY, "values: [standin, migrate]}", "values: [migrate]}", "files"),
     ("the walls of the database are not tried without them", ".github/scripts/database-walls.sh", "try_all without\n", "", "files"),
