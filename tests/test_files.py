@@ -292,6 +292,44 @@ class RealProgram(unittest.TestCase):
         self.assertEqual(self.database.count("automountServiceAccountToken: false"), 2)
         self.assertEqual(self.database.count("runAsNonRoot: true"), 2)
 
+    def test_the_program_looks_for_the_database_where_it_is(self):
+        host = re.search(r'PLATFORM_DATABASE: "Host=([a-z-]+);', text("k8s", "real", "settings.yaml"))[1]
+        service = self.database.split("kind: Service\n")[1].split("\n---\n")[0]
+        self.assertIn(f"  name: {host}\n", service)
+        self.assertIn(f"    app: {host}\n", service)
+
+    def test_the_database_keeps_its_data_where_it_may_write(self):
+        # The image of PostgreSQL 18 keeps it below this folder, and everything else cannot be written to.
+        self.assertIn("image: docker.io/library/postgres:18.", self.database)
+        self.assertIn("- name: data\n              mountPath: /var/lib/postgresql\n", self.database)
+        self.assertNotIn("PGDATA", self.database)
+
+    def test_nothing_around_the_database_goes_out_to_anywhere_else(self):
+        rules = [part.split("  egress:\n")[1].rstrip() for part in self.network.split("\n---\n") if "  egress:" in part]
+        self.assertEqual(rules, ["    - to:\n        - podSelector:\n            matchLabels:\n              app: postgres\n"
+                                 "      ports:\n        - {protocol: TCP, port: 5432}"])
+        self.assertEqual(self.network.count("egress:"), 1)
+        for name in ("database.yaml", "settings.yaml", "program.yaml"):
+            self.assertNotIn("NetworkPolicy\n", text("k8s", "real", name))
+
+    def test_why_the_tables_could_not_be_made_is_printed(self):
+        script = text(".github", "scripts", "cluster.sh")
+        failed = script.split("if ! kube --namespace shop wait --for=condition=complete --timeout=240s job/migrate; then\n")[1].split("\n  fi\n")[0]
+        for line in ("kube --namespace shop logs --selector app=migrate --prefix --tail 40", "kube --namespace shop logs deployment/postgres --tail 40"):
+            self.assertIn(line, failed)
+        self.assertTrue(failed.endswith("    exit 1"))
+        # A pod that failed stays, and its lines with it.
+        self.assertIn("      restartPolicy: Never\n", self.database)
+
+    def test_what_is_said_about_the_walls_of_the_database_is_tried(self):
+        said = re.findall(r"^\| (.+) \| (closed|open) \|$", text("docs", "walls.md").split("\n## Around the database\n")[1], re.MULTILINE)
+        script = text(".github", "scripts", "database-walls.sh")
+        self.assertEqual(len(said), 7)
+        self.assertEqual(said, [(what, wanted) for wanted, what in re.findall(r'^  "(closed|open)\|([^|]+)\|', script, re.MULTILINE)])
+        self.assertLess(script.index("try_all without\n"), script.index("try_all with\n"))
+        self.assertIn("apply --kustomize /repo/k8s/real", script)
+        self.assertEqual(len(re.findall(r"^put_back$", script, re.MULTILINE)), 1)
+
     def test_only_the_program_and_the_migration_reach_the_database(self):
         rules = len(re.findall(r"^    - (?:from|to|ports):", self.network, re.MULTILINE))
         self.assertEqual(len(re.findall(r"ports:$", self.network, re.MULTILINE)), rules)
@@ -351,7 +389,7 @@ class Walls(unittest.TestCase):
         self.assertEqual(len(re.findall(r"ports:$", self.network, re.MULTILINE)), rules)
 
     def test_everything_that_is_said_is_tried(self):
-        said = re.findall(r"^\| (.+) \| (let through|refused|closed|open) \|$", text("docs", "walls.md"), re.MULTILINE)
+        said = re.findall(r"^\| (.+) \| (let through|refused|closed|open) \|$", text("docs", "walls.md").split("\n## Around the database\n")[0], re.MULTILINE)
         script = text(".github", "scripts", "walls.sh")
         tried = []
         for kind, what in re.findall(r'^(started|refused "[a-z ]+") "([^"]+)"', script, re.MULTILINE):

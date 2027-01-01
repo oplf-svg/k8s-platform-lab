@@ -6,9 +6,11 @@ Part of the public portfolio of Luis Orozco.
 Rolls a bad release back by itself, and counts the errors that users saw until then. The company behind it is made up: no
 shop, customer or order in here is real.
 
-**Not proven yet.** So far it runs in a cluster inside of the CI machine, with a stand-in for the real program. What each
-run counted is on its page under [Actions](../../actions/workflows/ci.yml) for 90 days, and [what one run measured](docs/decisions/0001-bad-release.md)
-stands beside what was calculated before it.
+**Not proven yet.** It runs only in clusters inside of CI machines. Most releases are tried with a stand-in. One more cluster
+tries three with the signed program of webhook-platform, and what is written down of that is
+[one run](docs/decisions/0001-bad-release.md#what-one-run-measured-with-the-program-of-webhook-platform): it does not show how
+often. In it the cluster did not check the image's signature, the walls around the database were not tried and no worker ran.
+Nothing has run on a cloud. What each run counted is on its page under [Actions](../../actions/workflows/ci.yml) for 90 days.
 
 ## The claim
 
@@ -19,7 +21,7 @@ stands beside what was calculated before it.
 | [What it has to survive](docs/contract.md) | 19 things that can happen, what must be true afterwards, and what is not covered |
 | [What a bad release is](docs/decisions/0001-bad-release.md) | The numbers, why they are these, and what they let through |
 | [The stand-in](standin/app.py) | Answers like the program of webhook-platform and fails on purpose, also in ways that a setting of the real program cannot |
-| [The real program](k8s/real) | One more cluster tries it in the stand-in's place, from its signed image: a good release, one with a wrong secret and one with a settings file that is not there. [Beside it](realapp/doorman.py) a small program names the release. Nothing measured with it stands here yet |
+| [The real program](k8s/real) | One more cluster tries it in the stand-in's place, from its signed image: a good release, one with a wrong secret and one with a settings file that is not there. [Beside it](realapp/doorman.py) a small program names the release |
 | [The clients](clients/clients.py) | Send each request once, whatever the answers do, and write down what came back |
 | [The front](front/nginx.conf) | Writes one line for each answer. It repeats nothing and hides nothing. [Beside it](front/tally.py) the lines become numbers |
 | [Counted from outside](count/count.py) | Compares both lists, request by request. Anything that is not explained ends the run |

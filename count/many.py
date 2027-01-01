@@ -50,6 +50,10 @@ def look_at(folder, gate):
             errors = counted["seen errors"]
             seconds = max((took for release, took in counted["seconds from first to last answer"].items() if release != first.get("release")), default=0.0)
         program = (place / "program.txt").read_text().strip() if (place / "program.txt").exists() else ""
+        if program == "real" and name == "dies":
+            said = place / "dies.cause.txt"
+            if not said.exists() or "/etc/feeds/diesfeeds.json" not in said.read_text():
+                wrong = [*wrong, "it did not say that its file was missing"]
         if program not in ("", "real"):
             wrong = wrong or ["it is not known"]
         yield place.name, f"real {name}" if program == "real" else name, print_of, errors, seconds, wrong

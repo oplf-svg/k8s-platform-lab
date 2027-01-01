@@ -101,7 +101,8 @@ spec:
       labels:
         app: migrate
     spec:
-      restartPolicy: OnFailure
+      # A try that failed stays, and what it said with it.
+      restartPolicy: Never
       automountServiceAccountToken: false
       enableServiceLinks: false
       nodeSelector:

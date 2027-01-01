@@ -37,6 +37,10 @@ and the new one. Only a setting makes a release bad: `refuses` reads another sec
 file of feeds that is not there. The database is thrown away with the cluster, and no worker runs, so a 202 says stored and
 nothing about handled. The cluster lets only images of the list start; it does not check their signature.
 
+From outside, a release that never gets ready looks the same whatever stopped it. So while `dies` is tried, the new pod
+[has to say](../.github/scripts/cause.sh) that the file was missing. Only the program and the job that makes the tables may
+reach the database, and [that is tried](walls.md#around-the-database).
+
 ## What can happen
 
 | # | What happens | What must be true afterwards |

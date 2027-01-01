@@ -82,6 +82,21 @@ class TwoPrograms(Place):
             self.assertEqual(code, 0, said)
             self.assertIn("| real good | 1 |", said)
 
+    def test_the_real_program_has_to_have_died_of_its_own_cause(self):
+        self.names = ("dies",)
+        with mock.patch.object(many, "SCENARIOS", {"dies": judge.SCENARIOS["dies"]}), mock.patch.object(many, "REAL", ("dies",)):
+            job(self.folder, "dies", 0)
+            real = job(self.folder, "dies", 7)
+            (real / "program.txt").write_text("real\n")
+            code, said = self.result(1)
+            self.assertEqual(code, 1)
+            self.assertIn("real dies: it did not say that its file was missing", said)
+            (real / "dies.cause.txt").write_text("something else\n")
+            self.assertEqual(self.result(1)[0], 1)
+            (real / "dies.cause.txt").write_text("Could not find file '/etc/feeds/diesfeeds.json'.\n")
+            code, said = self.result(1)
+            self.assertEqual(code, 0, said)
+
     def test_a_program_that_nobody_knows(self):
         places = self.all_of(1)
         (places[0] / "program.txt").write_text("other\n")
