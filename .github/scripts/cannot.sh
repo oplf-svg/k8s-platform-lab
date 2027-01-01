@@ -36,7 +36,7 @@ refused() { # by what, what is tried, the command
 # at the look, so the list is asked for as well.
 rights() {
   kube --as "system:serviceaccount:shop:$1" --as-group system:serviceaccounts --as-group system:serviceaccounts:shop \
-    --as-group system:authenticated auth can-i --list --no-headers | tr --squeeze-repeats ' ' | sed 's/ *$//' | sort
+    --as-group system:authenticated auth can-i --list --no-headers | tr -s ' ' | sed 's/ *$//' | sort
 }
 more="$(comm -13 <(rights default) <(rights walker))"
 [ "$more" = "rollouts.argoproj.io [] [standin] [get patch]" ] || { echo "The walker has other rights than it should:"; echo "$more"; exit 1; }
