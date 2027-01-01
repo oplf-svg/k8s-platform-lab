@@ -1,0 +1,23 @@
+# Asked for, and never made (--dry-run=server): a pod is not looked at, only held to the list (k8s/walls/images.txt).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: signature-try
+  namespace: shop
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1654
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: program
+      image: ghcr.io/oplf-svg/webhook-platform@sha256:fee9de2202932d196665648d5de0f67fe64598c3e1ce0cd12758ffc1a56059e4
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 96Mi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]

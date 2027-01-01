@@ -55,12 +55,14 @@ class Images(unittest.TestCase):
             self.assertRegex(parts[name], r"^[0-9a-f]{64}$")
         self.assertRegex(parts["NODE_IMAGE"], r"^kindest/node:v1\.35\.\d+@sha256:[0-9a-f]{64}$")
         self.assertRegex(parts["ROLLOUTS_DIGEST"], r"^sha256:[0-9a-f]{64}$")
+        self.assertRegex(parts["POLICY_DIGEST"], r"^sha256:[0-9a-f]{64}$")
+        self.assertRegex(parts["POLICY_COMMIT"], r"^[0-9a-f]{40}$")
 
 
 class Neutral(unittest.TestCase):
     def test_no_cloud_is_named_in_what_is_the_same_everywhere(self):
         names = r"\b(aws|eks|amazon|azure|aks|microsoft|gcp|gke|google|oci|oke|oracle|ecr|acr)\b"
-        for place in (K8S / "base", K8S / "walk", K8S / "walls", K8S / "list", K8S / "real", ROOT / "realapp", ROOT / "standin", ROOT / "front", ROOT / "clients", ROOT / "count"):
+        for place in (K8S / "base", K8S / "walk", K8S / "walls", K8S / "list", K8S / "real", K8S / "signature", ROOT / "realapp", ROOT / "standin", ROOT / "front", ROOT / "clients", ROOT / "count"):
             for path in place.rglob("*"):
                 if path.is_file() and path.suffix in (".yaml", ".yml", ".py", ".conf"):
                     self.assertIsNone(re.search(names, path.read_text(), re.IGNORECASE), path)
@@ -216,8 +218,8 @@ class Release(unittest.TestCase):
         self.assertLess(0.9 ** asked, 1e-6)
         self.assertLess(0.2 * asked, GATE["early_at_least"])
 
-    def test_only_three_releases_take_a_part_away_and_only_in_ci(self):
-        self.assertEqual(re.findall(r"^  ([a-z]+)\)$", text(".github", "scripts", "break.sh"), re.MULTILINE), ["blind", "restarted", "interrupted"])
+    def test_only_these_releases_take_a_part_away_and_only_in_ci(self):
+        self.assertEqual(re.findall(r"^  ([a-z]+)\)$", text(".github", "scripts", "break.sh"), re.MULTILINE), ["blind", "restarted", "interrupted", "refuses"])
         self.assertIn("BREAK=.github/scripts/break.sh bash .github/scripts/releases.sh", text(".github", "scripts", "job.sh"))
         self.assertNotIn("break.sh", text(".github", "scripts", "releases.sh"))
 
@@ -309,6 +311,8 @@ class RealProgram(unittest.TestCase):
         self.assertEqual(rules, ["    - to:\n        - podSelector:\n            matchLabels:\n              app: postgres\n"
                                  "      ports:\n        - {protocol: TCP, port: 5432}"])
         self.assertEqual(self.network.count("egress:"), 1)
+        # Without one of the two in it, no rule is about its pods, and they may go everywhere.
+        self.assertIn("      - {key: app, operator: In, values: [standin, migrate]}\n  policyTypes: [Egress]\n", self.network)
         for name in ("database.yaml", "settings.yaml", "program.yaml"):
             self.assertNotIn("NetworkPolicy\n", text("k8s", "real", name))
 
@@ -346,6 +350,84 @@ class RealProgram(unittest.TestCase):
         self.assertLess(script.index("condition=complete --timeout=240s job/migrate"), script.index('kube apply --kustomize "/repo/$lab"'))
 
 
+class Signature(unittest.TestCase):
+    """The cluster looks itself who signed the program (k8s/signature)."""
+
+    policy, other = text("k8s", "signature", "policy.yaml"), text("k8s", "signature", "another-signer.yaml")
+    SIGNER = "            subject: https://github.com/oplf-svg/webhook-platform/.github/workflows/image.yml@refs/heads/main\n"
+
+    def test_only_what_this_workflow_signed_on_main_gets_in(self):
+        rule = self.policy.split("\n---\n")[0]
+        self.assertIn('    - glob: "ghcr.io/oplf-svg/webhook-platform**"\n', rule)
+        for words in ("      signatureFormat: bundle\n", "          - issuer: https://token.actions.githubusercontent.com\n", self.SIGNER,
+                      "          predicateType: https://slsa.dev/provenance/v1\n"):
+            self.assertEqual(f"{rule}\n".count(words), 1, words)
+        # Nothing is let through by a guess, by a warning, or without being looked at.
+        for words in ("subjectRegExp", "issuerRegExp", "mode: warn", "static:", "insecureIgnore"):
+            self.assertNotIn(words, rule)
+        for path in (K8S / "signature").iterdir():
+            self.assertNotIn("no-match-policy", path.read_text(), path)
+
+    def test_what_is_let_through_unlooked_is_on_the_list_and_is_not_the_program(self):
+        others = self.policy.split("\n---\n")[1]
+        globs = re.findall(r'- glob: "index\.docker\.io/(.*)\*"', others)
+        self.assertEqual(len(globs), others.count("glob:"))
+        known = [line for line in text("k8s", "walls", "images.txt").splitlines() if line.startswith("docker.io/")]
+        self.assertEqual(sorted(globs), sorted(line.removeprefix("docker.io/").split(":")[0] for line in known))
+
+    def test_the_other_rule_differs_in_the_signer_and_its_name_only(self):
+        rule = self.policy.split("\n---\n")[0]
+        rule = "\n".join(line for line in rule.splitlines() if not line.strip().startswith("#"))
+        rule = rule.replace("webhook-platform-signed", "another-signer").replace("workflows/image.yml@", "workflows/other.yml@")
+        self.assertEqual("\n".join(line for line in self.other.splitlines() if not line.startswith("#")), rule)
+
+    def test_what_is_asked_for_is_the_program(self):
+        for name in ("new-release.yaml", "pod.yaml"):
+            self.assertEqual(re.findall(r"image: (.*)$", text("k8s", "signature", name), re.MULTILINE), [PROGRAM], name)
+        # And the one that needs no registry is of the images that are let through unlooked.
+        self.assertRegex(text("k8s", "signature", "another-image.yaml"), r"image: docker\.io/library/python:")
+
+    def test_it_is_looked_at_once_and_not_for_pods_scaling_or_going_back(self):
+        add = json.loads(text("k8s", "signature", "when.json"))
+        self.assertEqual([(one["op"], one["path"]) for one in add], [("add", "/webhooks/0/matchConditions")])
+        self.assertEqual([one["expression"] for one in add[0]["value"]], [
+            "request.resource.resource != 'pods' && (request.operation == 'CREATE' || (request.operation == 'UPDATE' && "
+            "(!has(object.spec.template) || object.spec.template != oldObject.spec.template)))"])
+        script = text(".github", "scripts", "signature.sh")
+        self.assertIn("  for kind in validatingwebhookconfiguration mutatingwebhookconfiguration; do\n"
+                      '    kube patch "$kind" policy.sigstore.dev --type=json --patch-file /repo/k8s/signature/when.json\n', script)
+        # Before anything is in its sight.
+        self.assertLess(script.index("when.json\n"), script.index("policy.sigstore.dev/include=true"))
+        # What the machine has is not fetched again.
+        self.assertIn("    imagePullPolicy: IfNotPresent\n", text("k8s", "real", "program.yaml"))
+
+    def test_it_looks_before_the_first_pod_of_the_program(self):
+        script = text(".github", "scripts", "cluster.sh")
+        self.assertLess(script.index("  bash .github/scripts/signature.sh on\n"), script.index("/repo/k8s/real/settings.yaml"))
+        signature = text(".github", "scripts", "signature.sh")
+        self.assertIn("kube label namespace cosign-system images=known\n", signature)
+        self.assertIn("kube label namespace shop policy.sigstore.dev/include=true\n", signature)
+        for sum, name in (line.split("  ") for line in text(".github", "policy-controller.sha256").splitlines()):
+            self.assertRegex(sum, r"^[0-9a-f]{64}$")
+            self.assertRegex(name, r"^[a-z0-9-]+\.yaml$")
+
+    def test_the_registry_is_cut_while_a_bad_release_runs(self):
+        self.assertIn('  refuses)\n    # Only with the program of webhook-platform, where the cluster looks at signatures: the registry is cut while it is bad.\n'
+                      '    if [ -f build/public/program.txt ]; then bash .github/scripts/signature.sh away; fi\n', text(".github", "scripts", "break.sh"))
+        # Longer than a connection that nobody uses is kept.
+        self.assertIn("$((cut + ${SIGNATURE_IDLE:-100}))", text(".github", "scripts", "signature.sh"))
+
+    def test_its_walls(self):
+        walls, registry = text("k8s", "signature", "network.yaml").split("\n---\n")
+        # Port 443 to every address is in the second rule only, and that one is taken away to try.
+        self.assertNotIn("port: 443", walls.split("  ingress:")[1])
+        # The server of the cluster where kind has it, as for the walker, and not every address.
+        api = re.search(r"cidr: (.*)", text("k8s", "clouds", "kind", "api.yaml"))[1]
+        self.assertIn(f"    - to:\n        - ipBlock:\n            cidr: {api}\n      ports:\n        - {{protocol: TCP, port: 6443}}", walls)
+        self.assertIn("  name: registry-and-trust\n", registry)
+        self.assertTrue(registry.endswith("  egress:\n    - ports:\n        - {protocol: TCP, port: 443}\n"))
+
+
 class Walls(unittest.TestCase):
     policy, network = text("k8s", "walls", "images.yaml"), text("k8s", "walls", "network.yaml")
 
@@ -353,7 +435,8 @@ class Walls(unittest.TestCase):
         known = {line for line in text("k8s", "walls", "images.txt").splitlines() if line and not line.startswith("#")}
         used = {line.split("image: ")[1].strip() for path in yaml_files(K8S) for line in path.read_text().splitlines() if re.match(r"\s*(- )?image:", line)}
         parts = dict(line.split("=", 1) for line in text(".github", "parts.env").splitlines() if line and not line.startswith("#"))
-        self.assertEqual(known, used | {f"quay.io/argoproj/argo-rollouts@{parts['ROLLOUTS_DIGEST']}"})
+        downloaded = {f"quay.io/argoproj/argo-rollouts@{parts['ROLLOUTS_DIGEST']}", f"ghcr.io/sigstore/policy-controller/policy-controller@{parts['POLICY_DIGEST']}"}
+        self.assertEqual(known, used | downloaded)
 
     def test_nothing_starts_when_it_cannot_be_looked_at(self):
         for word in ("failurePolicy: Fail\n", "parameterNotFoundAction: Deny\n", "validationActions: [Deny]\n", "resources: [pods, pods/ephemeralcontainers]\n",

@@ -1,0 +1,1 @@
+[{"op": "add", "path": "/webhooks/0/matchConditions", "value": [{"name": "only-a-new-template", "expression": "request.resource.resource != 'pods' && (request.operation == 'CREATE' || (request.operation == 'UPDATE' && (!has(object.spec.template) || object.spec.template != oldObject.spec.template)))"}]}]

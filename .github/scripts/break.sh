@@ -56,5 +56,9 @@ case "${1:-}" in
     controller scale deployment/argo-rollouts --replicas 1
     wait_for 60 "another controller leads" another "$before"
     ;;
+  refuses)
+    # Only with the program of webhook-platform, where the cluster looks at signatures: the registry is cut while it is bad.
+    if [ -f build/public/program.txt ]; then bash .github/scripts/signature.sh away; fi
+    ;;
   *) ;;
 esac

@@ -70,3 +70,37 @@ In the cluster with the program of webhook-platform there is a database, and onl
 | the database to the program | closed |
 | a pod of the program to the internet | closed |
 | a pod of the program to the database | open |
+
+## Who signed the program
+
+Built, and **not yet run in any cluster**. In the cluster with the program of webhook-platform,
+[Sigstore policy-controller](https://docs.sigstore.dev/policy-controller/overview/) looks once: when a release with a new pod
+template comes in, which is when its ReplicaSet is made. It takes the program only with the
+[provenance that GitHub signed](https://docs.github.com/en/actions/concepts/security/artifact-attestations) for its image, made
+by the workflow `image.yml` of webhook-platform on `main` ([the rule](../k8s/signature/policy.yaml)). It asks the registry,
+where the signature lies beside the image, and needs no secret. An image that no rule names is refused. The four other images of
+`shop` are let through by name, without a look: the list above holds their fingerprints.
+
+Going back must not depend on a registry or on Sigstore. So [pods, scaling and an unchanged template are not sent to
+it](../k8s/signature/when.json) (a `matchConditions` rule of the webhook, which Kubernetes applies itself), and the program is
+not fetched again where it already is (`imagePullPolicy: IfNotPresent`).
+
+[The try](../.github/scripts/signature.sh) asks for a release of the program and has to get no: before there is a rule, and
+under a second rule that names another signer. Under that second rule, more pods of what runs and a pod made by hand have to
+get in, and a changed template must not. While the release that `refuses` runs, the second rule is put on and the way
+to the registry is cut for policy-controller: the release has to go back, with all of the old one ready. Then the second rule is
+taken off, and a new release has to be kept out, for the cut alone, while one that needs no registry still gets in. Done outside of any cluster, with the tester that policy-controller ships, the rule took the
+image and the one with another signer did not.
+
+What it does not do, and what it costs:
+
+- A new release needs `ghcr.io` to answer. Without it nothing new comes in.
+- A pod made or changed by hand is not looked at, nor a ReplicationController. Only the list holds them: one fingerprint for
+  the program, which gets in with that image or not at all. In this cluster only who runs it can make a pod by hand: neither
+  the walker nor Argo Rollouts may. Argo Rollouts may change one.
+- A template that was let in stays let in, also when the rule changes afterwards.
+- [Its walls](../k8s/signature/network.yaml) leave port 443 open to every address: a NetworkPolicy cannot name a host. The
+  server of the cluster it reaches on port 6443 in the private range of Docker only.
+- The cut is of policy-controller's way out, not of the machine's.
+- It looks at who built the image, not at what is in it, and not at the pods of `argo-rollouts` or its own.
+- Only for the cluster in CI. No cloud has it.

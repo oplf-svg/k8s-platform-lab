@@ -48,6 +48,8 @@
   value:
     name: standin
     image: ghcr.io/oplf-svg/webhook-platform@sha256:fee9de2202932d196665648d5de0f67fe64598c3e1ce0cd12758ffc1a56059e4
+    # Going back must not need the registry: what the machine has, it does not fetch again.
+    imagePullPolicy: IfNotPresent
     # The entry point of the image is dotnet. A setting on the command line needs no new image and no new right of the walker.
     args: [/app/api/Platform.Api.dll, "--PLATFORM_FEEDS=/etc/feeds/$(FAIL)feeds.json"]
     envFrom:

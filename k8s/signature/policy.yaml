@@ -1,0 +1,36 @@
+# What the pods of shop may be made of, as far as Sigstore policy-controller looks. An image that no rule names is refused,
+# and so is one that a rule names and that cannot be looked at. Which images at all may run is k8s/walls/images.txt.
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: webhook-platform-signed
+spec:
+  images:
+    - glob: "ghcr.io/oplf-svg/webhook-platform**"
+  authorities:
+    # The provenance that GitHub signed for the image, which lies beside it in the registry. Nothing of it needs a secret.
+    - name: github
+      signatureFormat: bundle
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          - issuer: https://token.actions.githubusercontent.com
+            subject: https://github.com/oplf-svg/webhook-platform/.github/workflows/image.yml@refs/heads/main
+      attestations:
+        - name: provenance
+          predicateType: https://slsa.dev/provenance/v1
+---
+# The other images of shop. Their signatures are not looked at: they are only the ones that the list names by fingerprint.
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: images-of-others
+spec:
+  images:
+    - glob: "index.docker.io/library/nginx*"
+    - glob: "index.docker.io/library/postgres*"
+    - glob: "index.docker.io/library/python*"
+    - glob: "index.docker.io/prom/prometheus*"
+  authorities:
+    - static:
+        action: pass

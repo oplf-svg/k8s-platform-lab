@@ -1,0 +1,45 @@
+# The walls around policy-controller. A NetworkPolicy cannot name a host, so port 443 is open to every address, although it
+# only has to reach ghcr.io, the host that ghcr.io sends it to for the bytes, and tuf-repo-cdn.sigstore.dev.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: policy-controller
+  namespace: cosign-system
+spec:
+  podSelector:
+    matchLabels:
+      role: webhook
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # The server of the cluster asks here before it takes a pod.
+    - ports:
+        - {protocol: TCP, port: 8443}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # The server of the cluster, on the port that kind gives it, in the private range of Docker where kind has it, as for the
+    # walker (k8s/clouds/kind/api.yaml).
+    - to:
+        - ipBlock:
+            cidr: 172.16.0.0/12
+      ports:
+        - {protocol: TCP, port: 6443}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: registry-and-trust
+  namespace: cosign-system
+spec:
+  podSelector:
+    matchLabels:
+      role: webhook
+  policyTypes: [Egress]
+  egress:
+    - ports:
+        - {protocol: TCP, port: 443}

@@ -59,24 +59,34 @@ numbers stay here.
 
 In all eight together, 73,000 requests, both lists agreed in every line, and no request left late.
 
-## What one run measured with the program of webhook-platform
+## What two runs measured with the program of webhook-platform
 
-The run of 31 December 2026, 23:01 UTC, of [pull request 7](https://github.com/oplf-svg/k8s-platform-lab/pull/7): the signed
-image of commit `f0211ad` in the stand-in's place, one time each, 50 requests a second. GitHub keeps
-[its page](https://github.com/oplf-svg/k8s-platform-lab/actions/runs/53052441492) for 90 days, so until about 31 March 2027.
+The signed image of commit `f0211ad` in the stand-in's place, in the night from 31 December 2026 to 1 January 2027, each release
+one time in each run, 50 requests a second:
+[pull request 7](https://github.com/oplf-svg/k8s-platform-lab/actions/runs/53052441492) (23:01 UTC) and
+[pull request 8](https://github.com/oplf-svg/k8s-platform-lab/actions/runs/53056732221) (23:39 UTC). GitHub keeps both pages for
+90 days.
 
-| Release | Stopped by | Seconds in which it answered | Errors that clients saw | Calculated before | Stand-in, same run |
+| Release | Run | Stopped by | Seconds in which it answered | Errors that clients saw | Stand-in, same run |
 |---|---|---|---|---|---|
-| refuses every good request | the early look, at 91.9% wrong | 19.3 | 93 of 6,500 requests | 90, in 99 of 100 below 118 | 73 errors, 18.1 seconds |
-| its file of feeds is not there | not ready in 120 seconds | never | 0 of 11,000 | 0 | 0 errors (ends at once) |
-| good | nothing, all five looks passed twice | stayed | 0 of 15,000 | | 0 of 15,000 |
+| refuses every good request | first | the early look, at 91.9% wrong | 19.3 | 93 of 6,500 | 73 errors, 18.1 seconds |
+| | second | the early look, at 93.5% wrong | 14.6 | 76 of 6,500 | 97 errors, 18.4 seconds |
+| its file of feeds is not there | first | not ready in 120 seconds | never | 0 of 11,000 | 0 errors (ends at once) |
+| | second | not ready in 120 seconds | never | 0 of 11,000 | 0 errors (ends at once) |
+| good | first | nothing, all five looks passed twice | stayed | 0 of 15,000 | 0 of 15,000 |
+| | second | nothing, all five looks passed twice | stayed | 0 of 15,000 | 0 of 15,000 |
 
-In all three, 32,500 requests, both lists agreed in every line and no request left late. Two answers of the old release, while the
-missing file was tried, took longer than 1 second; no other answer did.
+Calculated before for the release that refuses: 90 errors, in 99 of 100 below 118. In each run 32,500 requests, both lists agreed
+in every line and no request left late. In the first run two answers of the old release, while the missing file was tried, took
+longer than 1 second; in the second run three did, and one each in the two other releases.
 
-That run did not ask the pod without its file why it ended, so it shows that this release never got ready and not that the
-missing file was the reason. Later runs ask. One run is not how often, and both releases came from one image: nothing here
-tried a change from one build to another, or a fault of the program's own.
+Only the second run asked the pod without its file why it ended: `Could not find file '/etc/feeds/diesfeeds.json'`. Only the
+second run tried the [walls around the database](../walls.md#around-the-database), 7 ways. In neither did the cluster look at the
+image's signature. Two runs are not how often, and all releases came from one image: nothing here tried a change from one build
+to another, or a fault of the program's own.
+
+Both runs were without the [look at the signature](../walls.md#who-signed-the-program). With it a new release waits once for
+that look, so the seconds of later runs are not to be compared directly with these.
 
 ## What it lets through
 

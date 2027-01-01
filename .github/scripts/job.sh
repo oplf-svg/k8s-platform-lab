@@ -22,8 +22,8 @@ while [ "${1:-}" = cannot ] || [ "${1:-}" = walls ]; do
   tries+=("$1")
   shift
 done
-# The walls around its database are only there with it.
-if [ ${#lab[@]} -gt 0 ]; then tries+=(database-walls); fi
+# The walls around its database and the look at its signature are only there with it.
+if [ ${#lab[@]} -gt 0 ]; then tries+=(signature database-walls); fi
 env ${lab[@]+"${lab[@]}"} bash .github/scripts/cluster.sh "$@"
 # Written so that an empty list is one for an old bash too.
 for one in ${tries[@]+"${tries[@]}"}; do bash ".github/scripts/$one.sh"; done

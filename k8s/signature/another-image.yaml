@@ -1,0 +1,30 @@
+# The same with an image whose signature nobody looks at. If this gets in, whoever answers for the cluster is alive.
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: signature-try-other
+  namespace: shop
+spec:
+  replicas: 0
+  selector:
+    matchLabels: {app: signature-try}
+  template:
+    metadata:
+      labels: {app: signature-try}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: program
+          image: docker.io/library/python:3.14.9-slim-trixie@sha256:35caba83af2fe6da9a5d922f9b0156f21d1246a48278c58a08bd253303ba42e8
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 96Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]

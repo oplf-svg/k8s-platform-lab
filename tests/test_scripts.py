@@ -71,8 +71,8 @@ class Red(unittest.TestCase):
         code, log, page = self.asked("job.sh", "run-07", "cannot", "walls", "few", "slow", others=others)
         self.assertEqual(log, [tree, "cluster.sh few slow", "cannot.sh", "walls.sh", "releases.sh few slow while .github/scripts/break.sh"])
         # With the program of webhook-platform another cluster, and the page says so.
-        page = self.red_at_each("job.sh", "run-07", "real", "good", "refuses", others=(*others, "database-walls.sh"), all_of_it=[
-            tree, "cluster.sh good refuses in k8s/real", "database-walls.sh", "releases.sh good refuses while .github/scripts/break.sh"])
+        page = self.red_at_each("job.sh", "run-07", "real", "good", "refuses", others=(*others, "signature.sh", "database-walls.sh"), all_of_it=[
+            tree, "cluster.sh good refuses in k8s/real", "signature.sh", "database-walls.sh", "releases.sh good refuses while .github/scripts/break.sh"])
         self.assertEqual(page, "what was seen\nThe next releases are of the program of webhook-platform.\n")
         self.assertEqual(self.program, "real\n")
 
@@ -111,6 +111,67 @@ class Cause(unittest.TestCase):
         self.assertLess(script.index("python3 clients/clients.py"), script.index('if [ -n "$cause" ]; then wait "$cause" || failed+=("$name, for its cause"); fi'))
 
 
+class Signature(unittest.TestCase):
+    """signature.sh, against a cluster that answers as it is told to."""
+
+    CLUSTER = r"""#!/bin/sh
+looked() { echo "denied: failed policy: another-signer: no matching CertificateIdentity found"; exit 1; }
+other() { [ -f "$STATE/other" ] && [ "$SEES" != no-signer ]; }
+cut() { [ -f "$STATE/cut" ]; }
+case "$*" in
+  *"create --dry-run=server"*new-release.yaml*)
+    if other; then looked; fi
+    if cut && [ "$SEES" != no-cut ]; then echo "$CUT"; exit 1; fi ;;
+  *"create --dry-run=server"*another-image.yaml*) if cut && [ "$SEES" = hung ]; then echo "$CUT"; exit 1; fi ;;
+  *"create --dry-run=server"*pod.yaml*) if other && [ "$SEES" = pods-looked ]; then looked; fi ;;
+  *'"replicas":11'*) if other && [ "$SEES" = scaling-looked ]; then looked; fi ;;
+  *'"template"'*) if other; then looked; fi ;;
+  *"apply"*another-signer*) : > "$STATE/other" ;;
+  *"delete"*another-signer*) rm "$STATE/other" ;;
+  *"delete networkpolicy registry-and-trust"*) : > "$STATE/cut" ;;
+  *"apply"*network.yaml*) rm -f "$STATE/cut" ;;
+  *"{.status.currentPodHash}"*) printf new ;;
+  *"{.status.stableRS}"*) printf old ;;
+  *"{.status.phase}"*) if [ -f "$STATE/asked" ] || [ "$SEES" = early ]; then printf Degraded; else : > "$STATE/asked"; printf Progressing; fi ;;
+  *"get replicaset --selector"*) echo replicaset/standin-new ;;
+  *"{.status.readyReplicas}"*) if [ "$SEES" = stuck ] || { [ "$SEES" = looked-at-going-back ] && other; }; then printf 9; else printf 10; fi ;;
+  *"{.spec.replicas}"*) printf 10 ;;
+  *"{.status.replicas}"*) if [ "$SEES" = stays ]; then printf 1; else printf 0; fi ;;
+esac
+"""
+    HUNG = "Internal error occurred: failed calling webhook: context deadline exceeded"
+
+    def asked(self, *words, sees="all", cut=HUNG):
+        with tempfile.TemporaryDirectory() as folder:
+            place = pathlib.Path(folder)
+            (place / ".github" / "scripts").mkdir(parents=True)
+            shutil.copy(SCRIPTS / "signature.sh", place / ".github" / "scripts")
+            for name, body in (("docker", self.CLUSTER), ("sleep", "#!/bin/sh\n")):
+                (place / name).write_text(body)
+                (place / name).chmod(0o755)
+            done = subprocess.run(["bash", str(place / ".github" / "scripts" / "signature.sh"), *words], capture_output=True, text=True, timeout=60,
+                                  env={**os.environ, "PATH": f"{place}:{os.environ['PATH']}", "STATE": str(place), "SEES": sees, "CUT": cut,
+                                       "SIGNATURE_SECONDS": "1", "SIGNATURE_IDLE": "0"})
+            page = place / "build" / "public" / "summary.md"
+            return done.returncode, page.exists()
+
+    def test_all_as_it_has_to_be(self):
+        self.assertEqual(self.asked(), (0, True))
+        self.assertEqual(self.asked("away"), (0, True))
+
+    def test_what_is_looked_at_and_what_is_not(self):
+        for sees in ("no-signer", "pods-looked", "scaling-looked"):
+            self.assertEqual(self.asked(sees=sees), (1, False), sees)
+
+    def test_without_the_registry(self):
+        # It went back before the cut, not all of the old one is there, the new one stays, a new one gets in, nobody answers.
+        for sees in ("early", "stuck", "stays", "no-cut", "hung", "looked-at-going-back", "no-signer"):
+            self.assertEqual(self.asked("away", sees=sees), (1, False), sees)
+
+    def test_refused_for_another_reason_is_not_enough(self):
+        self.assertEqual(self.asked("away", cut="denied: violates PodSecurity"), (1, False))
+
+
 class Text(unittest.TestCase):
     def test_every_script_begins_with_the_same_line(self):
         for script in sorted(SCRIPTS.glob("*.sh")):
@@ -120,7 +181,7 @@ class Text(unittest.TestCase):
 
     def test_only_these_are_followed_by_or_true(self):
         there = {script.name: len(re.findall(r"\|\| (?:true|:)", script.read_text())) for script in SCRIPTS.glob("*.sh")}
-        self.assertEqual({name: times for name, times in there.items() if times}, {"cluster.sh": 2, "job.sh": 1, "releases.sh": 6})
+        self.assertEqual({name: times for name, times in there.items() if times}, {"cluster.sh": 2, "job.sh": 1, "releases.sh": 6, "signature.sh": 1})
 
 
 if __name__ == "__main__":
