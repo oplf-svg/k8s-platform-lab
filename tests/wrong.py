@@ -483,9 +483,11 @@ def with_controls(wanted):
 
 
 def made(wanted):
-    """Some at once, but not as many as there are processors. Those that measure time come last, one after the other."""
+    """Some at once: on GitHub as many as there are processors, elsewhere fewer, so that the machine stays usable. Those that measure
+    time come last, one after the other."""
     together = [one for one in wanted if not ALONE & set(one[4].split())]
-    with ThreadPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) * 3 // 4)) as pool:
+    processors = os.cpu_count() or 2
+    with ThreadPoolExecutor(max_workers=processors if os.environ.get("GITHUB_ACTIONS") else max(1, processors * 3 // 4)) as pool:
         yield from pool.map(make, with_controls(together))
     yield from map(make, with_controls([one for one in wanted if one not in together]))
 
