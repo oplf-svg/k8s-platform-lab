@@ -70,3 +70,24 @@ In the cluster with the program of webhook-platform there is a database, and onl
 | the database to the program | closed |
 | a pod of the program to the internet | closed |
 | a pod of the program to the database | open |
+
+## Who signed the program
+
+Built, and **not yet run in any cluster**. In the cluster with the program of webhook-platform,
+[Sigstore policy-controller](https://docs.sigstore.dev/policy-controller/overview/) is asked about every new pod of `shop` before
+the first one of the program. It takes that image only with the
+[provenance that GitHub signed](https://docs.github.com/en/actions/concepts/security/artifact-attestations) for it, made by the
+workflow `image.yml` of webhook-platform on `main` ([the rule](../k8s/signature/policy.yaml)). It asks the registry, where the
+signature lies beside the image, and needs no secret. An image that no rule names is refused. The four other images of `shop`
+are let through by name, without a look: the list above holds their fingerprints.
+
+[The try](../.github/scripts/signature.sh) asks the cluster for a pod of the program and has to get no: before there is a rule,
+under a second rule that names another signer, and with the way to the registry cut. Done outside of any cluster, with the
+tester that policy-controller ships, the rule took the image and the one with another signer did not.
+
+What it does not do, and what it costs:
+
+- A new pod of the program, also one of a rollback, needs `ghcr.io` to answer. Without it the pod is not made.
+- [Its walls](../k8s/signature/network.yaml) leave port 443 open to every address: a NetworkPolicy cannot name a host.
+- It looks at who built the image, not at what is in it, and not at the pods of `argo-rollouts` or its own.
+- Only for the cluster in CI. No cloud has it.

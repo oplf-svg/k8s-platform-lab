@@ -1,0 +1,20 @@
+# Only for the try (.github/scripts/signature.sh): the same rule with the name of a workflow that did not sign the image. All
+# rules that name an image have to be met, so with this one the program must not come in.
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: another-signer
+spec:
+  images:
+    - glob: "ghcr.io/oplf-svg/webhook-platform**"
+  authorities:
+    - name: github
+      signatureFormat: bundle
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          - issuer: https://token.actions.githubusercontent.com
+            subject: https://github.com/oplf-svg/webhook-platform/.github/workflows/other.yml@refs/heads/main
+      attestations:
+        - name: provenance
+          predicateType: https://slsa.dev/provenance/v1

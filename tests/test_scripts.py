@@ -71,8 +71,8 @@ class Red(unittest.TestCase):
         code, log, page = self.asked("job.sh", "run-07", "cannot", "walls", "few", "slow", others=others)
         self.assertEqual(log, [tree, "cluster.sh few slow", "cannot.sh", "walls.sh", "releases.sh few slow while .github/scripts/break.sh"])
         # With the program of webhook-platform another cluster, and the page says so.
-        page = self.red_at_each("job.sh", "run-07", "real", "good", "refuses", others=(*others, "database-walls.sh"), all_of_it=[
-            tree, "cluster.sh good refuses in k8s/real", "database-walls.sh", "releases.sh good refuses while .github/scripts/break.sh"])
+        page = self.red_at_each("job.sh", "run-07", "real", "good", "refuses", others=(*others, "signature.sh", "database-walls.sh"), all_of_it=[
+            tree, "cluster.sh good refuses in k8s/real", "signature.sh", "database-walls.sh", "releases.sh good refuses while .github/scripts/break.sh"])
         self.assertEqual(page, "what was seen\nThe next releases are of the program of webhook-platform.\n")
         self.assertEqual(self.program, "real\n")
 
@@ -111,6 +111,45 @@ class Cause(unittest.TestCase):
         self.assertLess(script.index("python3 clients/clients.py"), script.index('if [ -n "$cause" ]; then wait "$cause" || failed+=("$name, for its cause"); fi'))
 
 
+class Signature(unittest.TestCase):
+    """signature.sh, against a cluster that answers as it is told to."""
+
+    CLUSTER = r"""#!/bin/sh
+case "$*" in
+  *"create --dry-run=server"*)
+    if [ -f "$STATE/other" ] && [ "$SEES" != no-signer ]; then echo "denied: failed policy: another-signer: no matching CertificateIdentity found"; exit 1; fi
+    if [ -f "$STATE/cut" ] && [ "$SEES" != no-cut ]; then echo "$CUT"; exit 1; fi ;;
+  *"apply"*another-signer*) : > "$STATE/other" ;;
+  *"delete"*another-signer*) rm "$STATE/other" ;;
+  *"delete networkpolicy registry-and-trust"*) : > "$STATE/cut" ;;
+  *"apply"*network.yaml*) rm -f "$STATE/cut" ;;
+esac
+"""
+
+    def asked(self, sees="all", cut="denied: Get https://ghcr.io/v2/: context deadline exceeded"):
+        with tempfile.TemporaryDirectory() as folder:
+            place = pathlib.Path(folder)
+            (place / ".github" / "scripts").mkdir(parents=True)
+            shutil.copy(SCRIPTS / "signature.sh", place / ".github" / "scripts")
+            for name, body in (("docker", self.CLUSTER), ("sleep", "#!/bin/sh\n")):
+                (place / name).write_text(body)
+                (place / name).chmod(0o755)
+            done = subprocess.run(["bash", str(place / ".github" / "scripts" / "signature.sh")], capture_output=True, text=True,
+                                  env={**os.environ, "PATH": f"{place}:{os.environ['PATH']}", "STATE": str(place), "SEES": sees, "CUT": cut, "SIGNATURE_SECONDS": "1"})
+            page = place / "build" / "public" / "summary.md"
+            return done.returncode, page.exists()
+
+    def test_all_as_it_has_to_be(self):
+        self.assertEqual(self.asked(), (0, True))
+
+    def test_a_pod_that_gets_in_is_seen(self):
+        for sees in ("no-signer", "no-cut"):
+            self.assertEqual(self.asked(sees), (1, False), sees)
+
+    def test_refused_for_another_reason_is_not_enough(self):
+        self.assertEqual(self.asked(cut="denied: violates PodSecurity"), (1, False))
+
+
 class Text(unittest.TestCase):
     def test_every_script_begins_with_the_same_line(self):
         for script in sorted(SCRIPTS.glob("*.sh")):
@@ -120,7 +159,7 @@ class Text(unittest.TestCase):
 
     def test_only_these_are_followed_by_or_true(self):
         there = {script.name: len(re.findall(r"\|\| (?:true|:)", script.read_text())) for script in SCRIPTS.glob("*.sh")}
-        self.assertEqual({name: times for name, times in there.items() if times}, {"cluster.sh": 2, "job.sh": 1, "releases.sh": 6})
+        self.assertEqual({name: times for name, times in there.items() if times}, {"cluster.sh": 2, "job.sh": 1, "releases.sh": 6, "signature.sh": 1})
 
 
 if __name__ == "__main__":

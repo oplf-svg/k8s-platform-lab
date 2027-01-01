@@ -5,3 +5,4 @@ docker.io/prom/prometheus:v3.15.1@sha256:fa3302279710be2f21a8301ec17a8b4f2301fd8
 docker.io/library/postgres:18.7@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
 ghcr.io/oplf-svg/webhook-platform@sha256:fee9de2202932d196665648d5de0f67fe64598c3e1ce0cd12758ffc1a56059e4
 quay.io/argoproj/argo-rollouts@sha256:2a395642ea411ae7b09274a560c3934b16134dfe36f5ffaaa6054c8a21a2eecf
+ghcr.io/sigstore/policy-controller/policy-controller@sha256:0492bb264fb1d9bdc8e3f343ef542cc85b7dd7c7fd8d9524b453c2bd31a1d128

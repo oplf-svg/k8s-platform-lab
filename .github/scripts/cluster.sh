@@ -19,6 +19,17 @@ kube() { docker exec --interactive lab-control-plane kubectl --kubeconfig /etc/k
 get "https://github.com/kubernetes-sigs/kind/releases/download/$KIND_VERSION/kind-linux-amd64" "$KIND_SHA256" build/kind
 get "https://github.com/argoproj/argo-rollouts/releases/download/$ROLLOUTS_VERSION/install.yaml" "$ROLLOUTS_SHA256" build/rollouts.yaml
 chmod +x build/kind
+if [ "$lab" = k8s/real ]; then
+  # What looks at the signature of the program, as the files of one commit, with its image named by fingerprint.
+  : > build/policy-controller.yaml
+  while read -r sum name; do
+    get "https://raw.githubusercontent.com/sigstore/policy-controller/$POLICY_COMMIT/config/$name" "$sum" "build/policy-$name"
+    { cat "build/policy-$name"; printf '\n---\n'; } >> build/policy-controller.yaml
+  done < .github/policy-controller.sha256
+  sed "s|image: ko://github.com/sigstore/policy-controller/cmd/webhook$|image: ghcr.io/sigstore/policy-controller/policy-controller@$POLICY_DIGEST|" build/policy-controller.yaml > build/policy-pinned.yaml
+  [ "$(grep --count "image: ghcr.io/sigstore/policy-controller/policy-controller@$POLICY_DIGEST" build/policy-pinned.yaml)" = 1 ] || { echo "The image of policy-controller was not found once."; exit 1; }
+  mv build/policy-pinned.yaml build/policy-controller.yaml
+fi
 
 # kubectl is the one inside of the machine image. The one of the CI machine is too new for this cluster.
 build/kind create cluster --image "$NODE_IMAGE" --config k8s/clouds/kind/cluster.yaml --wait 180s
@@ -41,6 +52,8 @@ for part in k8s standin front realapp; do docker cp --quiet "$part" "lab-control
 kube apply --filename /repo/k8s/base/namespace.yaml
 printf '%s\n' "$@" | kube --namespace shop create configmap releases --from-file releases.txt=/dev/stdin
 if [ "$lab" = k8s/real ]; then
+  # Before the first pod of the program, which is the one that makes the tables: the cluster looks at its signature.
+  bash .github/scripts/signature.sh on
   # First the database and its tables. Without them no pod becomes ready, and the first release would be given up after 120
   # seconds, with nothing to go back to.
   kube apply --filename /repo/k8s/real/settings.yaml --filename /repo/k8s/real/database.yaml
