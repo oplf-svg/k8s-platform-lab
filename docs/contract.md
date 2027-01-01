@@ -36,7 +36,7 @@ One cluster of each run puts [the program itself](../k8s/real) in the stand-in's
 and the new one. Only a setting makes a release bad: `refuses` reads another secret for the good feed, and `dies` names a
 file of feeds that is not there. The database is thrown away with the cluster, and no worker runs, so a 202 says stored and
 nothing about handled. The cluster lets only images of the list start, and
-is built to [look at who signed the program](walls.md#who-signed-the-program), which has not run yet.
+[looks at who signed the program](walls.md#who-signed-the-program) when a new release comes in, which one run has shown.
 
 From outside, a release that never gets ready looks the same whatever stopped it. So while `dies` is tried, the new pod
 [has to say](../.github/scripts/cause.sh) that the file was missing. Only the program and the job that makes the tables may

@@ -40,8 +40,9 @@ failed=()
 for name in "$@"; do
   echo "::group::$name"
   long="$(seconds "$name")"
-  # With the program of webhook-platform a new release waits once for the look at its signature (signature.sh). Before that
-  # look, good took 287 of the 300 seconds.
+  # With the program of webhook-platform a new release waits once for the look at its signature (signature.sh). The 60 seconds
+  # more for that are more than needed: the 287 of 300 seconds that stood here before were the time of the new release, and
+  # the old one had stopped answering after 197.
   if [ "$name" = good ] && [ -f "$out/program.txt" ]; then long=360; fi
   well
   # A release that hardly anybody asks is not a release that is well. Two requests a second, and not one: with one it can happen
