@@ -40,8 +40,8 @@ failed=()
 for name in "$@"; do
   echo "::group::$name"
   long="$(seconds "$name")"
-  # With the program of webhook-platform every new pod waits until its signature is looked at (signature.sh), and a good
-  # release makes the most of them. Before that look it took 287 of the 300 seconds.
+  # With the program of webhook-platform a new release waits once for the look at its signature (signature.sh). Before that
+  # look, good took 287 of the 300 seconds.
   if [ "$name" = good ] && [ -f "$out/program.txt" ]; then long=360; fi
   well
   # A release that hardly anybody asks is not a release that is well. Two requests a second, and not one: with one it can happen

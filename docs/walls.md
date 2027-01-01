@@ -95,9 +95,9 @@ image and the one with another signer did not.
 What it does not do, and what it costs:
 
 - A new release needs `ghcr.io` to answer. Without it nothing new comes in.
-- A pod made by hand is not looked at, nor a ReplicationController. Only the list holds them: one fingerprint for the program,
-  which gets in with that image or not at all. In this cluster only who runs it can make a pod by hand: neither the walker nor
-  Argo Rollouts may.
+- A pod made or changed by hand is not looked at, nor a ReplicationController. Only the list holds them: one fingerprint for
+  the program, which gets in with that image or not at all. In this cluster only who runs it can make a pod by hand: neither
+  the walker nor Argo Rollouts may. Argo Rollouts may change one.
 - A template that was let in stays let in, also when the rule changes afterwards.
 - [Its walls](../k8s/signature/network.yaml) leave port 443 open to every address: a NetworkPolicy cannot name a host. The
   server of the cluster it reaches on port 6443 in the private range of Docker only.
