@@ -87,9 +87,9 @@ not fetched again where it already is (`imagePullPolicy: IfNotPresent`).
 
 [The try](../.github/scripts/signature.sh) asks for a release of the program and has to get no: before there is a rule, and
 under a second rule that names another signer. Under that second rule, more pods of what runs and a pod made by hand have to
-get in, and a changed template must not. While the release that `refuses` runs, the way to the registry is cut for
-policy-controller: the release has to go back, with all of the old one ready, and a new one has to be kept out while one that
-needs no registry still gets in. Done outside of any cluster, with the tester that policy-controller ships, the rule took the
+get in, and a changed template must not. While the release that `refuses` runs, the second rule is put on and the way
+to the registry is cut for policy-controller: the release has to go back, with all of the old one ready. Then the second rule is
+taken off, and a new release has to be kept out, for the cut alone, while one that needs no registry still gets in. Done outside of any cluster, with the tester that policy-controller ships, the rule took the
 image and the one with another signer did not.
 
 What it does not do, and what it costs:

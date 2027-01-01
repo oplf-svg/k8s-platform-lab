@@ -349,6 +349,7 @@ MISTAKES = [
     ("the old release need not come back", ".github/scripts/signature.sh", '[ "$(phase)" = Degraded ] \\\n      &&', '[ "$(phase)" = Degraded ] \\\n      ||', "scripts"),
     ("the machine fetches again to go back", "k8s/real/program.yaml", "imagePullPolicy: IfNotPresent", "imagePullPolicy: Always", "files"),
     ("the server of the cluster is anywhere", "k8s/signature/network.yaml", "cidr: 172.16.0.0/12", "cidr: 0.0.0.0/0", "files"),
+    ("an open connection may carry the old release back", ".github/scripts/signature.sh", '  kube apply --filename /repo/k8s/signature/another-signer.yaml\n  until_it_is refused "a new release, under a rule that names another signer" "$other" asked new-release\n  kube --namespace', "  kube --namespace", "scripts"),
     ("any refusal will do", ".github/scripts/signature.sh", 'grep --quiet --extended-regexp "$words" <<< "$said"', "true", "scripts"),
     ("the program may go to the database only while it migrates", OVERLAY, "values: [standin, migrate]}", "values: [migrate]}", "files"),
     ("the walls of the database are not tried without them", ".github/scripts/database-walls.sh", "try_all without\n", "", "files"),

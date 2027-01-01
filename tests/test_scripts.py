@@ -134,7 +134,7 @@ case "$*" in
   *"{.status.stableRS}"*) printf old ;;
   *"{.status.phase}"*) if [ -f "$STATE/asked" ] || [ "$SEES" = early ]; then printf Degraded; else : > "$STATE/asked"; printf Progressing; fi ;;
   *"get replicaset --selector"*) echo replicaset/standin-new ;;
-  *"{.status.readyReplicas}"*) if [ "$SEES" = stuck ]; then printf 9; else printf 10; fi ;;
+  *"{.status.readyReplicas}"*) if [ "$SEES" = stuck ] || { [ "$SEES" = looked-at-going-back ] && other; }; then printf 9; else printf 10; fi ;;
   *"{.spec.replicas}"*) printf 10 ;;
   *"{.status.replicas}"*) if [ "$SEES" = stays ]; then printf 1; else printf 0; fi ;;
 esac
@@ -165,7 +165,7 @@ esac
 
     def test_without_the_registry(self):
         # It went back before the cut, not all of the old one is there, the new one stays, a new one gets in, nobody answers.
-        for sees in ("early", "stuck", "stays", "no-cut", "hung"):
+        for sees in ("early", "stuck", "stays", "no-cut", "hung", "looked-at-going-back", "no-signer"):
             self.assertEqual(self.asked("away", sees=sees), (1, False), sees)
 
     def test_refused_for_another_reason_is_not_enough(self):

@@ -59,6 +59,7 @@ if [ "${1:-}" = on ]; then
 fi
 
 mkdir -p build/public
+other="another-signer.*no matching CertificateIdentity"
 
 if [ "${1:-}" = away ]; then
   phase() { shop get rollout standin --output 'jsonpath={.status.phase}'; }
@@ -82,10 +83,15 @@ if [ "${1:-}" = away ]; then
     exit 1
   }
   wait_until "the bad release was let in" let_in
+  # The controller has just asked the registry for this release, and its connection may outlive the cut. So while it goes
+  # back, a rule that names another signer is on as well: whatever of the program reaches the controller is refused then.
+  kube apply --filename /repo/k8s/signature/another-signer.yaml
+  until_it_is refused "a new release, under a rule that names another signer" "$other" asked new-release
   kube --namespace cosign-system delete networkpolicy registry-and-trust
   cut=$SECONDS
   [ "$(phase)" != Degraded ] || { echo "The release had gone back before the registry was cut, so nothing was tried."; exit 1; }
   wait_until "it went back, with the registry cut" gone_back
+  kube delete --filename /repo/k8s/signature/another-signer.yaml
   # A connection that is open may stay open through a new wall. The program that asks the registry closes one that was not
   # used for 90 seconds (go-containerregistry), so a new release is not asked for before that is over.
   while [ "$SECONDS" -lt $((cut + ${SIGNATURE_IDLE:-100})) ]; do sleep 5; done
@@ -101,7 +107,6 @@ if [ "${1:-}" = away ]; then
 fi
 
 old="replicaset/standin-$(shop get rollout standin --output 'jsonpath={.status.stableRS}')"
-other="another-signer.*no matching CertificateIdentity"
 until_it_is accepted "a new release" "" asked new-release
 kube apply --filename /repo/k8s/signature/another-signer.yaml
 until_it_is refused "a new release, under a rule that names another signer" "$other" asked new-release
