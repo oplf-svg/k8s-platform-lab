@@ -12,7 +12,7 @@ SCRIPTS = pathlib.Path(__file__).resolve().parent.parent / ".github" / "scripts"
 # It writes down that it was asked, and the one that FAIL names by its number fails.
 ASKED = """#!/bin/sh
 echo "$(basename "$0")${*:+ }$*${LAB:+ in $LAB}${BREAK:+ while $BREAK}${GITHUB_RUN_ATTEMPT:+ at try $GITHUB_RUN_ATTEMPT}" >> "$LOG"
-if [ "$(basename "$0")" = git ]; then echo the-tree; fi
+case "$(basename "$0")" in git) echo "$TREE" ;; python3) echo "python3 said something" ;; esac
 [ "$(grep -c . "$LOG")" -ne "$FAIL" ]
 """
 
@@ -32,13 +32,15 @@ class Red(unittest.TestCase):
                 file.chmod(0o755)
             done = subprocess.run(["bash", str(place / ".github" / "scripts" / script), *words], cwd="/", capture_output=True, text=True,
                                   env={**os.environ, "PATH": f"{place / 'bin'}:{os.environ['PATH']}", "LOG": str(place / "log"), "FAIL": str(fail),
-                                       "GITHUB_STEP_SUMMARY": str(place / "page"), "GITHUB_RUN_ATTEMPT": "2"})
+                                       "GITHUB_STEP_SUMMARY": str(place / "page"), "GITHUB_RUN_ATTEMPT": "2", "CI": "true",
+                                       "TREE": place.name})
             # Every part is told which try it is, because the sum has to know it.
             log = (place / "log").read_text().splitlines()
             self.assertEqual([line for line in log if not line.endswith(" at try 2")], [])
-            log = [line.removesuffix(" at try 2") for line in log]
+            # Nobody can know the tree without having asked for it.
+            log = [line.removesuffix(" at try 2").replace(place.name, "THE TREE") for line in log]
             self.tree = place / "build" / "public" / "tree.txt"
-            self.tree = self.tree.read_text() if self.tree.exists() else ""
+            self.tree = self.tree.read_text().replace(place.name, "THE TREE") if self.tree.exists() else ""
             program = place / "build" / "public" / "program.txt"
             self.program = program.read_text() if program.exists() else ""
             page = (place / "page").read_text() if (place / "page").exists() else ""
@@ -66,8 +68,9 @@ class Red(unittest.TestCase):
         # What was counted is on the page also then.
         self.assertEqual(page, "what was seen\n")
         self.red_at_each("job.sh", "run-07", "few", others=others, all_of_it=[tree, "cluster.sh few", "releases.sh few while .github/scripts/break.sh"])
+        self.red_at_each("job.sh", "walls", "few", others=others, all_of_it=[tree, "cluster.sh few", "walls.sh", "releases.sh few while .github/scripts/break.sh"])
         # Which files these are stands beside what is left behind, and a repetition tries the same things.
-        self.assertEqual(self.tree, "the-tree\n")
+        self.assertEqual(self.tree, "THE TREE\n")
         code, log, page = self.asked("job.sh", "run-07", "cannot", "walls", "few", "slow", others=others)
         self.assertEqual(log, [tree, "cluster.sh few slow", "cannot.sh", "walls.sh", "releases.sh few slow while .github/scripts/break.sh"])
         # With the program of webhook-platform another cluster, and the page says so.
@@ -77,10 +80,13 @@ class Red(unittest.TestCase):
         self.assertEqual(self.program, "real\n")
 
     def test_the_sum(self):
-        self.red_at_each("together.sh", "20", all_of_it=["git rev-parse HEAD^{tree}", "python3 count/many.py build/all 20 the-tree"])
-        self.assertEqual(self.asked("together.sh")[1][1], "python3 count/many.py build/all 1 the-tree")
+        self.red_at_each("together.sh", "20", all_of_it=["git rev-parse HEAD^{tree}", "python3 count/many.py build/all 20 THE TREE"])
+        # What it says is on the page, also when it is red.
+        for fail in (0, 2):
+            self.assertEqual(self.asked("together.sh", "20", fail=fail)[2], "python3 said something\n")
+        self.assertEqual(self.asked("together.sh")[1][1], "python3 count/many.py build/all 1 THE TREE")
         # An empty word is not one time.
-        self.assertEqual(self.asked("together.sh", "")[1][1], "python3 count/many.py build/all  the-tree")
+        self.assertEqual(self.asked("together.sh", "")[1][1], "python3 count/many.py build/all  THE TREE")
 
 
 class Cause(unittest.TestCase):
