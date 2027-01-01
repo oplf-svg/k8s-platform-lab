@@ -22,8 +22,12 @@ spec:
       ports:
         - {protocol: UDP, port: 53}
         - {protocol: TCP, port: 53}
-    # The server of the cluster, on the port that kind gives it.
-    - ports:
+    # The server of the cluster, on the port that kind gives it, in the private range of Docker where kind has it, as for the
+    # walker (k8s/clouds/kind/api.yaml).
+    - to:
+        - ipBlock:
+            cidr: 172.16.0.0/12
+      ports:
         - {protocol: TCP, port: 6443}
 ---
 apiVersion: networking.k8s.io/v1

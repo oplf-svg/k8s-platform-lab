@@ -1,4 +1,4 @@
-# Asked for, and never made: the try asks the cluster whether it would take this pod (--dry-run=server).
+# Asked for, and never made (--dry-run=server): a pod is not looked at, only held to the list (k8s/walls/images.txt).
 apiVersion: v1
 kind: Pod
 metadata:

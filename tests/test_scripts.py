@@ -115,18 +115,33 @@ class Signature(unittest.TestCase):
     """signature.sh, against a cluster that answers as it is told to."""
 
     CLUSTER = r"""#!/bin/sh
+looked() { echo "denied: failed policy: another-signer: no matching CertificateIdentity found"; exit 1; }
+other() { [ -f "$STATE/other" ] && [ "$SEES" != no-signer ]; }
+cut() { [ -f "$STATE/cut" ]; }
 case "$*" in
-  *"create --dry-run=server"*)
-    if [ -f "$STATE/other" ] && [ "$SEES" != no-signer ]; then echo "denied: failed policy: another-signer: no matching CertificateIdentity found"; exit 1; fi
-    if [ -f "$STATE/cut" ] && [ "$SEES" != no-cut ]; then echo "$CUT"; exit 1; fi ;;
+  *"create --dry-run=server"*new-release.yaml*)
+    if other; then looked; fi
+    if cut && [ "$SEES" != no-cut ]; then echo "$CUT"; exit 1; fi ;;
+  *"create --dry-run=server"*another-image.yaml*) if cut && [ "$SEES" = hung ]; then echo "$CUT"; exit 1; fi ;;
+  *"create --dry-run=server"*pod.yaml*) if other && [ "$SEES" = pods-looked ]; then looked; fi ;;
+  *'"replicas":11'*) if other && [ "$SEES" = scaling-looked ]; then looked; fi ;;
+  *'"template"'*) if other; then looked; fi ;;
   *"apply"*another-signer*) : > "$STATE/other" ;;
   *"delete"*another-signer*) rm "$STATE/other" ;;
   *"delete networkpolicy registry-and-trust"*) : > "$STATE/cut" ;;
   *"apply"*network.yaml*) rm -f "$STATE/cut" ;;
+  *"{.status.currentPodHash}"*) printf new ;;
+  *"{.status.stableRS}"*) printf old ;;
+  *"{.status.phase}"*) if [ -f "$STATE/asked" ] || [ "$SEES" = early ]; then printf Degraded; else : > "$STATE/asked"; printf Progressing; fi ;;
+  *"get replicaset --selector"*) echo replicaset/standin-new ;;
+  *"{.status.readyReplicas}"*) if [ "$SEES" = stuck ]; then printf 9; else printf 10; fi ;;
+  *"{.spec.replicas}"*) printf 10 ;;
+  *"{.status.replicas}"*) if [ "$SEES" = stays ]; then printf 1; else printf 0; fi ;;
 esac
 """
+    HUNG = "Internal error occurred: failed calling webhook: context deadline exceeded"
 
-    def asked(self, sees="all", cut="denied: Get https://ghcr.io/v2/: context deadline exceeded"):
+    def asked(self, *words, sees="all", cut=HUNG):
         with tempfile.TemporaryDirectory() as folder:
             place = pathlib.Path(folder)
             (place / ".github" / "scripts").mkdir(parents=True)
@@ -134,20 +149,27 @@ esac
             for name, body in (("docker", self.CLUSTER), ("sleep", "#!/bin/sh\n")):
                 (place / name).write_text(body)
                 (place / name).chmod(0o755)
-            done = subprocess.run(["bash", str(place / ".github" / "scripts" / "signature.sh")], capture_output=True, text=True,
-                                  env={**os.environ, "PATH": f"{place}:{os.environ['PATH']}", "STATE": str(place), "SEES": sees, "CUT": cut, "SIGNATURE_SECONDS": "1"})
+            done = subprocess.run(["bash", str(place / ".github" / "scripts" / "signature.sh"), *words], capture_output=True, text=True, timeout=60,
+                                  env={**os.environ, "PATH": f"{place}:{os.environ['PATH']}", "STATE": str(place), "SEES": sees, "CUT": cut,
+                                       "SIGNATURE_SECONDS": "1", "SIGNATURE_IDLE": "0"})
             page = place / "build" / "public" / "summary.md"
             return done.returncode, page.exists()
 
     def test_all_as_it_has_to_be(self):
         self.assertEqual(self.asked(), (0, True))
+        self.assertEqual(self.asked("away"), (0, True))
 
-    def test_a_pod_that_gets_in_is_seen(self):
-        for sees in ("no-signer", "no-cut"):
-            self.assertEqual(self.asked(sees), (1, False), sees)
+    def test_what_is_looked_at_and_what_is_not(self):
+        for sees in ("no-signer", "pods-looked", "scaling-looked"):
+            self.assertEqual(self.asked(sees=sees), (1, False), sees)
+
+    def test_without_the_registry(self):
+        # It went back before the cut, not all of the old one is there, the new one stays, a new one gets in, nobody answers.
+        for sees in ("early", "stuck", "stays", "no-cut", "hung"):
+            self.assertEqual(self.asked("away", sees=sees), (1, False), sees)
 
     def test_refused_for_another_reason_is_not_enough(self):
-        self.assertEqual(self.asked(cut="denied: violates PodSecurity"), (1, False))
+        self.assertEqual(self.asked("away", cut="denied: violates PodSecurity"), (1, False))
 
 
 class Text(unittest.TestCase):

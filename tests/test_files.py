@@ -218,8 +218,8 @@ class Release(unittest.TestCase):
         self.assertLess(0.9 ** asked, 1e-6)
         self.assertLess(0.2 * asked, GATE["early_at_least"])
 
-    def test_only_three_releases_take_a_part_away_and_only_in_ci(self):
-        self.assertEqual(re.findall(r"^  ([a-z]+)\)$", text(".github", "scripts", "break.sh"), re.MULTILINE), ["blind", "restarted", "interrupted"])
+    def test_only_these_releases_take_a_part_away_and_only_in_ci(self):
+        self.assertEqual(re.findall(r"^  ([a-z]+)\)$", text(".github", "scripts", "break.sh"), re.MULTILINE), ["blind", "restarted", "interrupted", "refuses"])
         self.assertIn("BREAK=.github/scripts/break.sh bash .github/scripts/releases.sh", text(".github", "scripts", "job.sh"))
         self.assertNotIn("break.sh", text(".github", "scripts", "releases.sh"))
 
@@ -381,8 +381,25 @@ class Signature(unittest.TestCase):
         rule = rule.replace("webhook-platform-signed", "another-signer").replace("workflows/image.yml@", "workflows/other.yml@")
         self.assertEqual("\n".join(line for line in self.other.splitlines() if not line.startswith("#")), rule)
 
-    def test_the_pod_that_is_asked_for_is_the_program(self):
-        self.assertEqual(re.findall(r"image: (.*)$", text("k8s", "signature", "pod.yaml"), re.MULTILINE), [PROGRAM])
+    def test_what_is_asked_for_is_the_program(self):
+        for name in ("new-release.yaml", "pod.yaml"):
+            self.assertEqual(re.findall(r"image: (.*)$", text("k8s", "signature", name), re.MULTILINE), [PROGRAM], name)
+        # And the one that needs no registry is of the images that are let through unlooked.
+        self.assertRegex(text("k8s", "signature", "another-image.yaml"), r"image: docker\.io/library/python:")
+
+    def test_it_is_looked_at_once_and_not_for_pods_scaling_or_going_back(self):
+        add = json.loads(text("k8s", "signature", "when.json"))
+        self.assertEqual([(one["op"], one["path"]) for one in add], [("add", "/webhooks/0/matchConditions")])
+        self.assertEqual([one["expression"] for one in add[0]["value"]], [
+            "request.resource.resource != 'pods' && (request.operation == 'CREATE' || (request.operation == 'UPDATE' && "
+            "(!has(object.spec.template) || object.spec.template != oldObject.spec.template)))"])
+        script = text(".github", "scripts", "signature.sh")
+        self.assertIn("  for kind in validatingwebhookconfiguration mutatingwebhookconfiguration; do\n"
+                      '    kube patch "$kind" policy.sigstore.dev --type=json --patch-file /repo/k8s/signature/when.json\n', script)
+        # Before anything is in its sight.
+        self.assertLess(script.index("when.json\n"), script.index("policy.sigstore.dev/include=true"))
+        # What the machine has is not fetched again.
+        self.assertIn("    imagePullPolicy: IfNotPresent\n", text("k8s", "real", "program.yaml"))
 
     def test_it_looks_before_the_first_pod_of_the_program(self):
         script = text(".github", "scripts", "cluster.sh")
@@ -394,14 +411,19 @@ class Signature(unittest.TestCase):
             self.assertRegex(sum, r"^[0-9a-f]{64}$")
             self.assertRegex(name, r"^[a-z0-9-]+\.yaml$")
 
-    def test_no_connection_outlives_the_cut_and_a_good_release_has_its_time(self):
-        self.assertRegex(text(".github", "scripts", "signature.sh"), r"delete networkpolicy registry-and-trust\n(#.*\n)*sleep 100\n")
-        self.assertIn('  if [ "$name" = good ] && [ -f "$out/program.txt" ]; then long=360; fi\n', text(".github", "scripts", "releases.sh"))
+    def test_the_registry_is_cut_while_a_bad_release_runs(self):
+        self.assertIn('  refuses)\n    # Only with the program of webhook-platform, where the cluster looks at signatures: the registry is cut while it is bad.\n'
+                      '    if [ -f build/public/program.txt ]; then bash .github/scripts/signature.sh away; fi\n', text(".github", "scripts", "break.sh"))
+        # Longer than a connection that nobody uses is kept.
+        self.assertIn("$((cut + ${SIGNATURE_IDLE:-100}))", text(".github", "scripts", "signature.sh"))
 
     def test_its_walls(self):
         walls, registry = text("k8s", "signature", "network.yaml").split("\n---\n")
         # Port 443 to every address is in the second rule only, and that one is taken away to try.
         self.assertNotIn("port: 443", walls.split("  ingress:")[1])
+        # The server of the cluster where kind has it, as for the walker, and not every address.
+        api = re.search(r"cidr: (.*)", text("k8s", "clouds", "kind", "api.yaml"))[1]
+        self.assertIn(f"    - to:\n        - ipBlock:\n            cidr: {api}\n      ports:\n        - {{protocol: TCP, port: 6443}}", walls)
         self.assertIn("  name: registry-and-trust\n", registry)
         self.assertTrue(registry.endswith("  egress:\n    - ports:\n        - {protocol: TCP, port: 443}\n"))
 

@@ -64,7 +64,7 @@ In all eight together, 73,000 requests, both lists agreed in every line, and no 
 The signed image of commit `f0211ad` in the stand-in's place, in the night from 31 December 2026 to 1 January 2027, each release
 one time in each run, 50 requests a second:
 [pull request 7](https://github.com/oplf-svg/k8s-platform-lab/actions/runs/53052441492) (23:01 UTC) and
-[pull request 8](https://github.com/oplf-svg/k8s-platform-lab/actions/runs/53056732221) (23:47 UTC). GitHub keeps both pages for
+[pull request 8](https://github.com/oplf-svg/k8s-platform-lab/actions/runs/53056732221) (23:39 UTC). GitHub keeps both pages for
 90 days.
 
 | Release | Run | Stopped by | Seconds in which it answered | Errors that clients saw | Stand-in, same run |
@@ -85,9 +85,8 @@ second run tried the [walls around the database](../walls.md#around-the-database
 image's signature. Two runs are not how often, and all releases came from one image: nothing here tried a change from one build
 to another, or a fault of the program's own.
 
-Both runs were without the [look at the signature](../walls.md#who-signed-the-program). With it every new pod waits for that
-look, so seconds and errors of later runs hold it and are not to be compared directly with these; `good` then goes on for 360
-seconds instead of 300.
+Both runs were without the [look at the signature](../walls.md#who-signed-the-program). With it a new release waits once for
+that look, so the seconds of later runs are not to be compared directly with these.
 
 ## What it lets through
 
